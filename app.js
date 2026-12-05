@@ -49,10 +49,10 @@ const isSchoolEmail = e => (e || "").toLowerCase().endsWith("@" + DOMAIN);
 const KEY = IS_TEST ? "exam-review-test-guest" : "exam-review-guest";   // 未登入時的暫存
 const OLD_KEY = IS_TEST ? "exam-review-test-v1" : "exam-review-v1";   // 舊版（免登入版）存在手機的進度，登入時一併帶進帳號
 let P = loadGuest();
-function emptyP(){ return {c: {}, answered: 0, qs: {}, boss: {}, x: {}, ch: {}, wb: {}, range: "2"}; }
+function emptyP(){ return {c: {}, answered: 0, qs: {}, boss: {}, x: {}, ch: {}, wb: {}, st: {}, range: "2"}; }
 function loadGuest(){
   for (const k of [KEY, OLD_KEY]) {
-    try { const v = JSON.parse(localStorage.getItem(k)); if (v && v.c) return {...emptyP(), c: v.c, answered: v.answered || 0, qs: v.qs || {}, boss: v.boss || {}, x: v.x || {}, ch: v.ch || {}, wb: v.wb || {}, range: v.range || "2"}; } catch (_) {}
+    try { const v = JSON.parse(localStorage.getItem(k)); if (v && v.c) return {...emptyP(), c: v.c, answered: v.answered || 0, qs: v.qs || {}, boss: v.boss || {}, x: v.x || {}, ch: v.ch || {}, wb: v.wb || {}, st: v.st || {}, range: v.range || "2"}; } catch (_) {}
   }
   return emptyP();
 }
@@ -71,6 +71,7 @@ function pushCloud(force){
   return db.doc(`envs/${ENV}/students/${ME.uid}`).set({
     uid: ME.uid, email: ME.email, sid: ME.sid, name: ME.name, cls: ME.cls, seat: ME.seat,
     c: P.c, qs: P.qs, answered: P.answered, boss: P.boss || {}, x: P.x || {}, ch: P.ch || {}, wb: P.wb || {}, range: RG(),
+    st: P.st || {}, streak: STREAK.info(P.st).n,
     readiness: readiness("1"), mastered: mastered("1").length, todo: todo("1"),
     readiness2: readiness("2"), mastered2: mastered("2").length, todo2: todo("2"),
     lastActive: firebase.firestore.FieldValue.serverTimestamp()
@@ -90,7 +91,71 @@ function wbMark(q, right){
   P.wb = wb;
 }
 const wbIds = (r = RG()) => Object.keys(P.wb || {}).filter(id => BY_ID[id] && rangeOf(BY_ID[id].tag) === r && !BY_ID[id].supp);
+/* ---------- 連續天數（仿多鄰國；規則在 streak.js） ---------- */
+function mergeSt(a, b){   // 雲端與這台裝置的紀錄合併：每天取較多的題數
+  const x = STREAK.norm(a), y = STREAK.norm(b), d = {...y.d};
+  for (const [k, n] of Object.entries(x.d)) d[k] = Math.max(n, d[k] || 0);
+  return {...x, d, fu: [...new Set([...x.fu, ...y.fu])], best: Math.max(x.best, y.best)};
+}
+/* 漏掉的日子：凍結卡夠用就自動補上（只在學生端真的扣卡） */
+function applyFreeze(){
+  const st = STREAK.norm(P.st), t = STREAK.today(), g = STREAK.gap(st, t);
+  if (!g.length) return false;
+  if (g.length <= st.fz) { st.fu = [...st.fu, ...g].slice(-40); st.fz -= g.length; st.froze = {k: t, n: g.length}; }
+  else {   // 凍結卡不夠：紀錄斷了（同一次中斷只記一次，提醒只在當天出現）
+    const from = g[0];
+    if (st.lost && st.lost.from === from) return false;
+    st.lost = {k: t, n: STREAK.info(st, t).lostN, from};
+  }
+  P.st = st; save(); return true;
+}
+function streakAdd(){
+  applyFreeze();
+  const st = STREAK.norm(P.st), t = STREAK.today(), n = (st.d[t] || 0) + 1;
+  st.d = {...st.d, [t]: n};
+  const ks = Object.keys(st.d).sort(); if (ks.length > STREAK.KEEP) ks.slice(0, ks.length - STREAK.KEEP).forEach(k => delete st.d[k]);
+  P.st = st;
+  const i = STREAK.info(st, t);
+  if (n === STREAK.GOAL) {
+    let msg = `今天的目標完成！連續 ${i.n} 天`;
+    if (i.n % 7 === 0 && st.fe !== i.n) { st.fe = i.n; if (st.fz < STREAK.FZ_MAX) { st.fz += 1; msg += "，獲得 1 張凍結卡"; } }
+    st.best = Math.max(st.best || 0, i.n);
+    S.toastQ = msg;
+  } else if (i.exam && n === STREAK.EXAM_GOAL) S.toastQ = "段考週加碼完成！今天練了 15 題";
+}
+/* 首頁的提醒文字：火苗會「求救」（每天換一句） */
+function streakLine(i){
+  const h = new Date().getHours(), left = Math.max(0, i.goal - i.today), pick = arr => arr[new Date().getDate() % arr.length];
+  const st = STREAK.norm(P.st), t = STREAK.today();
+  if (i.done) {
+    if (i.exam && i.today < i.examGoal) return `今天的火苗已經點著了。段考週加碼：再 ${i.examGoal - i.today} 題就拿到段考週徽章。`;
+    return pick(["今天完成了，火苗很滿足。明天見！", "做得好，火苗今天吃飽了。", `連續 ${i.n} 天！明天再來，讓數字繼續長大。`]);
+  }
+  if (st.froze && st.froze.k === t) return `你昨天沒來，火苗用掉 ${st.froze.n} 張凍結卡才撐過去……今天別讓它白費，做 ${left} 題就好。`;
+  if (st.lost && st.lost.k === t && st.lost.n >= 2 && !i.n) return pick([`${st.lost.n} 天的紀錄熄滅了……火苗有點難過。沒關係，今天做 5 題重新點火。`, `${st.lost.n} 天就這樣沒了。最長紀錄是 ${i.best} 天，要不要從今天開始打破它？`]);
+  if (!i.n) return i.days ? "火苗在等你重新點燃。今天 5 題，3 分鐘。" : "每天答 5 題，就能點燃你的第一把火。";
+  if (h >= 21) return pick([`🚨 ${i.n} 天的紀錄再過幾個小時就要熄滅了！只差 ${left} 題。`, `火苗快撐不住了……${left} 題，3 分鐘，救救它。`, `你真的要讓 ${i.n} 天的努力在今晚歸零嗎？還差 ${left} 題。`]);
+  if (h >= 18) return pick([`今天還沒練喔。${i.n} 天的紀錄今晚 12 點會熄滅，只要 ${left} 題。`, `火苗開始發抖了……再 ${left} 題就能撐到明天。`, `別讓 ${i.n} 天白費，${left} 題就好。`]);
+  return pick([`再 ${left} 題，就是連續第 ${i.n + 1} 天。`, `火苗醒了，正在等你今天的 ${left} 題。`, `今天的 ${left} 題做了嗎？連續 ${i.n} 天，繼續保持！`]);
+}
+function flame(on){ return `<svg class="flame${on ? " on" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-6 1-9.5z"/></svg>`; }
+function streakCard(){
+  applyFreeze();
+  const i = STREAK.info(P.st), w = STREAK.week(P.st), left = Math.max(0, i.goal - i.today);
+  const goal = i.exam && i.done ? i.examGoal : i.goal, p = Math.min(100, Math.round(i.today / goal * 100));
+  const danger = !i.done && i.n > 0 && new Date().getHours() >= 18;
+  return `<div class="card streak${i.done ? " ok" : ""}${danger ? " danger" : ""}">
+    <div class="srow">${flame(i.done)}<div class="grow" style="min-width:0"><div class="sn"><b class="num">${i.n}</b><span>天連續練習</span></div>
+      <div class="small muted">最長 ${i.best} 天｜凍結卡 <span class="num">${"❄".repeat(i.fz) || "0"}</span> / ${STREAK.FZ_MAX}${i.examDays ? `｜段考週徽章 ${i.examDays}` : ""}</div></div>
+      ${i.done ? `<span class="sdone">今天 ✓</span>` : `<button class="btn sgo" data-a="start" data-k="quick">練 ${left} 題</button>`}</div>
+    <div class="sweek">${w.map(d => `<span class="d s${d.s}${d.today ? " t" : ""}"><i>${d.s === 2 ? "✓" : d.s === 1 ? "❄" : ""}</i>${d.wd}</span>`).join("")}</div>
+    <div class="sbar"><i style="width:${p}%"></i></div>
+    <div class="small"><span class="num">今天 ${i.today} / ${goal} 題</span>${i.exam ? `　<b class="examtag">段考週加碼</b>` : ""}</div>
+    <p class="sline">${streakLine(i)}</p>
+  </div>`;
+}
 function record(q, right){
+  streakAdd();
   if (!q.boss && q.kind !== "catch") wbMark(q, right);
   if (q.boss) {   // 魔王題只記錄有沒有擊敗，不影響觀念攻克
     P.answered += 1;
@@ -190,7 +255,7 @@ if (auth) auth.onAuthStateChanged(async u => {
     const guest = P;
     P = cloud
       ? {c: {...guest.c, ...(cloud.c || {})}, answered: cloud.answered || 0, qs: {...guest.qs, ...(cloud.qs || {})}, boss: {...(guest.boss || {}), ...(cloud.boss || {})},
-         x: {...(guest.x || {}), ...(cloud.x || {})}, ch: {...(guest.ch || {}), ...(cloud.ch || {})}, wb: {...(guest.wb || {}), ...(cloud.wb || {})}, range: cloud.range || guest.range || "2"}
+         x: {...(guest.x || {}), ...(cloud.x || {})}, ch: {...(guest.ch || {}), ...(cloud.ch || {})}, wb: {...(guest.wb || {}), ...(cloud.wb || {})}, st: mergeSt(cloud.st, guest.st), range: cloud.range || guest.range || "2"}
       : {...guest};
     clearGuest();
     await pushCloud(true);
@@ -485,6 +550,7 @@ function vCatch(q, right, n){
 /* ---------- 限時挑戰（觀念完成度檢測） ----------
    每個觀念一回：最多 10 題，每題 1.5 分鐘（10 題 15 分鐘），錯題不超過 20% 就通過＝攻克這個觀念。
    作答中不顯示對錯、可以跳題回頭改，按「交卷」或時間到才批改。 */
+const EXAM_MIX = [["基本分", 2], ["必考題", 4], ["陷阱題", 2], ["拉分題", 2]];
 const examPlan = tag => { const n = Math.min(10, (TAG_QS[tag] || []).length); return {n, sec: n * 90, wrong: Math.floor(n * 0.2)}; };
 const minTxt = s => { const m = s / 60; return Number.isInteger(m) ? `${m} 分鐘` : `${Math.floor(m)} 分半`; };
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.max(0, Math.floor(s % 60))).padStart(2, "0")}`;
@@ -503,7 +569,11 @@ function tickExam(){
 function startExam(tag){
   if (!ME) { set({screen: "welcome"}); return; }
   const plan = examPlan(tag);
-  const list = shuffle(BANK.filter(q => q.tag === tag && !q.supp)).slice(0, plan.n).map(shuffledQ).filter(Boolean);
+  /* 固定配題：基本分 2、必考題 4、陷阱題 2、拉分題 2，依這個順序排（像段考由易到難）；某類不夠時用必考題補 */
+  const pool = BANK.filter(q => q.tag === tag && !q.supp), used = new Set(), picked = [];
+  for (const [c, k] of EXAM_MIX) { const got = shuffle(pool.filter(q => q.cat === c)).slice(0, k); got.forEach(q => used.add(q.id)); picked.push(...got); }
+  if (picked.length < plan.n) picked.push(...shuffle(pool.filter(q => !used.has(q.id))).slice(0, plan.n - picked.length));
+  const list = picked.slice(0, plan.n).map(shuffledQ).filter(Boolean);
   if (!list.length) { toast("這個觀念還沒有題目"); return; }
   scroller.scrollTo(0, 0);
   S.ex = {tag, sec: plan.sec, allow: plan.wrong, t0: Date.now(), ans: list.map(() => ({sel: [], typed: ""}))};
@@ -601,7 +671,7 @@ function vChal(){
   const n = CORE2.filter(t => cs(t).m).length;
   return `${badge()}
   <div class="top"><button aria-label="返回" data-a="home" style="font-size:22px;line-height:1">×</button><b class="grow">限時挑戰</b><span class="num small muted">已攻克 ${n} / ${CORE2.length}</span></div>
-  <div class="card"><p class="small" style="margin:0">每個觀念一回，最多 10 題、每題 1.5 分鐘（10 題共 15 分鐘），<b>錯題不超過 2 成</b>就通過，這個觀念才算攻克。作答中不會顯示對錯，可以跳題回頭改，時間到會自動交卷。</p>
+  <div class="card"><p class="small" style="margin:0">每個觀念一回 10 題：<b>基本分 2、必考題 4、陷阱題 2、拉分題 2</b>，共 15 分鐘，<b>錯題不超過 2 成</b>就通過，這個觀念才算攻克。作答中不會顯示對錯，可以跳題回頭改，時間到會自動交卷。</p>
     <p class="small muted" style="margin:0">建議先把觀念練到「練習進度 100%」（答對 8 成題目）再來挑戰。</p></div>
   ${units}`;
 }
@@ -704,6 +774,7 @@ function vHome2(){
   const canChal = CORE2.filter(t => level(t) === 2).length;
   return `${badge()}
   ${hello()}
+  ${streakCard()}
   ${rangeSwitch()}
   <div class="card lvcard">
     <h2 class="hrow">觀念練到哪了<span class="small muted num">共 ${CORE2.length} 個</span></h2>
@@ -772,6 +843,7 @@ function vUnitLv(){
 function vHome1(){
   return `${badge()}
   ${hello()}
+  ${streakCard()}
   ${rangeSwitch()}
   ${!P.answered ? `<div class="card"><h2>先花 60 秒做個健檢</h2>
     <p class="small muted" style="margin:0">6 題快速檢查，做完馬上知道最該補哪些觀念。</p>
@@ -806,7 +878,7 @@ function vSheet(){
     <span class="grab"></span>
     <b>限時挑戰｜${tagLabel(tg)}</b>
     <div class="facts"><div class="fact"><b>${pl.n}</b><span>題</span></div><div class="fact"><b>${mmss(pl.sec)}</b><span>限時</span></div><div class="fact"><b>${pl.wrong}</b><span>最多可錯</span></div></div>
-    <p class="small muted">開始後計時不會暫停；作答中不顯示對錯，可以跳題回頭改。按「交卷」或時間到就批改。${ch && ch.best ? `<br>你的最佳紀錄：${ch.best.ok}/${ch.best.n}，${mmss(ch.best.sec)}` : ""}</p>
+    <p class="small muted">題目配置：基本分 2、必考題 4、陷阱題 2、拉分題 2，由易到難排列。開始後計時不會暫停；作答中不顯示對錯，可以跳題回頭改。按「交卷」或時間到就批改。${ch && ch.best ? `<br>你的最佳紀錄：${ch.best.ok}/${ch.best.n}，${mmss(ch.best.sec)}` : ""}</p>
     ${practiceRatio(tg) < 1 && !cs(tg).m ? `<p class="note">這個觀念的練習進度還沒到 100%，建議先多練幾題再挑戰。</p>` : ""}
     <button class="btn" data-a="exstart" data-k="${tg}">開始計時</button>
     <button class="btn ghost" data-a="close">先不要</button>
@@ -828,11 +900,13 @@ function render(){
   if (S.loading) { app.innerHTML = `<div class="grow" style="display:grid;place-items:center"><p class="muted">讀取你的進度中…</p></div>`; return; }
   const v = {welcome: vWelcome, quiz: vQuiz, result: vResult, home: vHome, exam: vExam, examres: vExamRes, chal: vChal, unitlv: vUnitLv, wrong: vWrong}[S.screen]();
   app.innerHTML = v + vSheet();
+  flushToast();
   if (window.MathJax && MathJax.typesetPromise) {
     try { MathJax.typesetClear && MathJax.typesetClear([app]); } catch (_) {}
     MathJax.typesetPromise([app]).catch(() => {});
   }
 }
+function flushToast(){ if (S.toastQ) { const m = S.toastQ; S.toastQ = null; setTimeout(() => toast(m), 300); } }
 function toast(t){ const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2400); }
 
 app.addEventListener("click", e => {

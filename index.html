@@ -326,6 +326,29 @@ details.wbitem[open]{display:flex;flex-direction:column;gap:8px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .mail{color:var(--accent);text-decoration:underline;text-underline-offset:3px;word-break:break-all}
 .credit{margin:4px 0 0;text-align:center;font-size:12px;color:var(--muted)}
+/* 連續天數 */
+.card.streak{gap:10px;border:1.5px solid var(--line)}
+.card.streak.ok{border-color:#E8A33D}
+.card.streak.danger{border-color:var(--bad);animation:shake 3s ease-in-out infinite}
+@keyframes shake{0%,92%,100%{transform:none}94%{transform:translateX(-3px)}96%{transform:translateX(3px)}98%{transform:translateX(-2px)}}
+@media (prefers-reduced-motion:reduce){.card.streak.danger{animation:none}}
+.srow{display:flex;align-items:center;gap:12px}
+.flame{width:44px;height:44px;flex:none;fill:#4A5C55}
+.flame.on{fill:#FF9F43;filter:drop-shadow(0 0 6px rgba(255,159,67,.55))}
+.card.streak.danger .flame{fill:var(--bad)}
+.sn{display:flex;align-items:baseline;gap:6px}.sn b{font-size:30px;line-height:1}.sn span{font-size:14px;color:var(--muted)}
+.sdone{color:#FF9F43;font-weight:700;white-space:nowrap}
+.btn.sgo{width:auto;flex:none;padding:8px 14px;white-space:nowrap}
+.sweek{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:12px;color:var(--muted)}
+.sweek .d{display:flex;flex-direction:column;align-items:center;gap:2px}
+.sweek i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;border:1.5px solid var(--line)}
+.sweek .s2 i{background:#FF9F43;border-color:#FF9F43;color:#1E2B26;font-weight:700}
+.sweek .s1 i{background:#2A3B48;border-color:#9CC8FF;color:#9CC8FF}
+.sweek .t{color:var(--ink);font-weight:700}
+.sbar{height:8px;border-radius:9px;background:var(--line);overflow:hidden}.sbar i{display:block;height:100%;background:#FF9F43;border-radius:9px}
+.examtag{color:var(--pink)}
+.sline{margin:0;font-size:15px}
+.card.streak.danger .sline{color:var(--bad);font-weight:600}
 </style>
 </head>
 <body>
@@ -345,26 +368,27 @@ window.MathJax = {
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=20261108"></script>
-<script src="concepts.js?v=20261108"></script>
-<script src="concepts2.js?v=20261108"></script>
-<script src="fig.js?v=20261108"></script>
-<script src="cards.js?v=20261108"></script>
-<script src="cards2.js?v=20261108"></script>
-<script src="boss.js?v=20261108"></script>
-<script src="unit01.js?v=20261108"></script>
-<script src="unit02.js?v=20261108"></script>
-<script src="unit03.js?v=20261108"></script>
-<script src="unit04.js?v=20261108"></script>
-<script src="vary.js?v=20261108"></script>
-<script src="unit05.js?v=20261108"></script>
-<script src="unit06.js?v=20261108"></script>
-<script src="unit07.js?v=20261108"></script>
-<script src="catch05.js?v=20261108"></script>
-<script src="catch06.js?v=20261108"></script>
-<script src="catch07.js?v=20261108"></script>
-<script src="exam_ceec.js?v=20261108"></script>
-<script src="app.js?v=20261108"></script>
+<script src="firebase-config.js?v=20261205"></script>
+<script src="concepts.js?v=20261205"></script>
+<script src="concepts2.js?v=20261205"></script>
+<script src="fig.js?v=20261205"></script>
+<script src="cards.js?v=20261205"></script>
+<script src="cards2.js?v=20261205"></script>
+<script src="boss.js?v=20261205"></script>
+<script src="unit01.js?v=20261205"></script>
+<script src="unit02.js?v=20261205"></script>
+<script src="unit03.js?v=20261205"></script>
+<script src="unit04.js?v=20261205"></script>
+<script src="vary.js?v=20261205"></script>
+<script src="unit05.js?v=20261205"></script>
+<script src="unit06.js?v=20261205"></script>
+<script src="unit07.js?v=20261205"></script>
+<script src="catch05.js?v=20261205"></script>
+<script src="catch06.js?v=20261205"></script>
+<script src="catch07.js?v=20261205"></script>
+<script src="exam_ceec.js?v=20261205"></script>
+<script src="streak.js?v=20261205"></script>
+<script src="app.js?v=20261205"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" async></script>
 </body>
 </html>
