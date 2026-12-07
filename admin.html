@@ -71,13 +71,19 @@ mjx-container{font-size:105%!important}
 .wrow{display:flex;flex-direction:column;gap:4px;padding:10px 0;border-bottom:1px solid var(--line)}
 .wmeta{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 tr.detail td{white-space:normal}
+.rpc .meta{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.rpc.open{border-left:4px solid var(--bad)}
+.rptext{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);padding:10px 12px;border-radius:8px;margin:0}
+.rpc textarea{width:100%;font:inherit;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--surface);color:inherit}
+.rpq{border:1px dashed var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.btn.on{outline:2px solid currentColor}
 </style>
 </head>
 <body>
 <div class="wrap" id="root"><div class="center"><p class="muted">載入中…</p></div></div>
 
 <script>
-window.MathJax = {tex:{inlineMath:[["\\(","\\)"]]}, svg:{fontCache:"global"}, options:{enableMenu:false}, startup:{typeset:false}};
+window.MathJax = {tex:{inlineMath:[["\\(","\\)"]], macros:{geqq:"\\mathrel{\\rlap{\\raise{0.22em}{\\gt}}\\lower{0.36em}{=}}", leqq:"\\mathrel{\\rlap{\\raise{0.22em}{\\lt}}\\lower{0.36em}{=}}"}}, svg:{fontCache:"global"}, options:{enableMenu:false}, startup:{typeset:false}};
 </script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
@@ -94,9 +100,14 @@ window.MathJax = {tex:{inlineMath:[["\\(","\\)"]]}, svg:{fontCache:"global"}, op
 <script src="unit05.js?v=20261109"></script>
 <script src="unit06.js?v=20261109"></script>
 <script src="unit07.js?v=20261109"></script>
+<script src="concepts3.js?v=20261208"></script>
+<script src="unit08.js?v=20261208"></script>
+<script src="unit09.js?v=20261208"></script>
+<script src="unit10.js?v=20261208"></script>
+<script src="unit11.js?v=20261208"></script>
 <script src="boss.js"></script>
-<script src="streak.js?v=20261205"></script>
-<script src="admin.js?v=20261205"></script>
+<script src="streak.js?v=20261208"></script>
+<script src="admin.js?v=20261208"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" async></script>
 </body>
 </html>

@@ -1,0 +1,48 @@
+rules_version = '2';
+// 段考複習系統：Firestore 安全規則
+// 學生：只能讀寫自己的進度、只能讀自己的名單資料
+// 老師：可以讀全班進度、可以匯入與修改名單、可以回覆學生的問題回報
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function email() { return request.auth.token.email.lower(); }
+    function isTeacher() { return signedIn() && email() in ['contenttt0307@gmail.com', '0346@sssh.tp.edu.tw']; }
+    function isStudent() { return signedIn() && email().matches('^[0-9a-z]+@sssh[.]tp[.]edu[.]tw$'); }
+    function myStudentId() { return email().split('@')[0]; }
+    function validEnv(env) { return env in ['prod', 'test']; }
+    // 只有老師匯入名單上的學生可以使用
+    function onRoster(env) { return exists(/databases/$(database)/documents/envs/$(env)/roster/$(myStudentId())); }
+
+    // 學生進度：文件名稱是登入帳號的 uid
+    match /envs/{env}/students/{uid} {
+      allow read: if validEnv(env) && (isTeacher() || (isStudent() && onRoster(env) && request.auth.uid == uid));
+      allow create, update: if validEnv(env) && (isTeacher() || (isStudent() && onRoster(env))) && request.auth.uid == uid
+                            && request.resource.data.uid == uid;
+      allow delete: if validEnv(env) && isTeacher();
+    }
+
+    // 學生名單：文件名稱是學號
+    match /envs/{env}/roster/{sid} {
+      allow read: if validEnv(env) && (isTeacher() || (isStudent() && myStudentId() == sid));
+      allow write: if validEnv(env) && isTeacher();
+    }
+
+    // 問題回報（留言板）：學生只能新增自己的、只能讀自己的；老師可以讀全部、回覆、改狀態、刪除
+    match /envs/{env}/reports/{id} {
+      allow read: if validEnv(env) && (isTeacher() || (isStudent() && onRoster(env) && resource.data.uid == request.auth.uid));
+      allow create: if validEnv(env) && (isTeacher() || (isStudent() && onRoster(env)))
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.status == 'open'
+                    && request.resource.data.text is string
+                    && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+                    && request.resource.data.keys().hasOnly(['uid', 'sid', 'name', 'cls', 'seat', 'qid', 'ctx', 'text', 't', 'status']);
+      allow update, delete: if validEnv(env) && isTeacher();
+    }
+
+    // 其他路徑一律拒絕
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

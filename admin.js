@@ -2,16 +2,16 @@
    只有 firebase-config.js 裡 TEACHERS 名單上的帳號能使用（Firestore 安全規則也會再檢查一次）。 */
 
 const root = document.getElementById("root");
-const CONCEPTS = {...window.CONCEPTS, ...(window.CONCEPTS2 || {})};
+const CONCEPTS = {...window.CONCEPTS, ...(window.CONCEPTS2 || {}), ...(window.CONCEPTS3 || {})};
 const SUPP = new Set(window.SUPP_CONCEPTS);
-const CORE1 = Object.keys(window.CONCEPTS).filter(t => !SUPP.has(t)), CORE2 = Object.keys(window.CONCEPTS2 || {});
-const rangeOf = tag => "SCT".includes(tag[0]) ? "2" : "1";
-const BANK = [...window.UNITS, ...(window.UNITS2 || [])].flatMap(u => (window[u.key] || []));
+const CORE1 = Object.keys(window.CONCEPTS).filter(t => !SUPP.has(t)), CORE2 = Object.keys(window.CONCEPTS2 || {}), CORE3 = Object.keys(window.CONCEPTS3 || {});
+const rangeOf = tag => "PFKQ".includes(tag[0]) ? "3" : "SCT".includes(tag[0]) ? "2" : "1";
+const BANK = [...window.UNITS, ...(window.UNITS2 || []), ...(window.UNITS3 || [])].flatMap(u => (window[u.key] || []));
 /* 依目前選的段考範圍取資料：第二次段考的準備度存在 readiness2、mastered2、todo2 */
 const RD = s => (A.range === "2" ? s.readiness2 : s.readiness) || 0;
 const MS = s => (A.range === "2" ? s.mastered2 : s.mastered) || 0;
 const TD = s => (A.range === "2" ? s.todo2 : (s.todo || []).filter(t => rangeOf(t) === "1")) || [];
-const CORE_ = () => A.range === "2" ? CORE2 : CORE1;
+const CORE_ = () => A.range === "3" ? CORE3 : A.range === "2" ? CORE2 : CORE1;
 const BY_ID = Object.fromEntries(BANK.map(q => [q.id, q]));
 /* 第二次段考的五個等級（和學生端相同）：0 未開始、1 練習中、2 會做、3 熟練、4 穩定 */
 const TAG_QS = {}; BANK.forEach(q => { if (!q.supp) (TAG_QS[q.tag] = TAG_QS[q.tag] || []).push(q.id); });
@@ -28,7 +28,7 @@ const levelCounts = s => { const n = [0, 0, 0, 0, 0]; CORE2.forEach(t => n[level
 const levelBar = n => { const tot = n.reduce((a, b) => a + b, 0) || 1;
   return `<div class="lvbar" title="${[4, 3, 2, 1, 0].map(k => LV[k].name + " " + n[k]).join("、")}">${[4, 3, 2, 1, 0].map(k => n[k] ? `<i class="${LV[k].c}" style="width:${n[k] / tot * 100}%"></i>` : "").join("")}</div>`; };
 /* 依段考範圍分開計算作答量（題號開頭 S/C/T 與大考題 D- 屬第二次段考，其餘屬第一次） */
-const idRange = id => (id.startsWith("D-") || "SCT".includes(id[0])) ? "2" : "1";
+const idRange = id => "PFKQ".includes(id[0]) ? "3" : (id.startsWith("D-") || "SCT".includes(id[0])) ? "2" : "1";
 const qsIn = (s, r) => Object.entries(s.qs || {}).filter(([id]) => idRange(id) === r).map(([, q]) => q);
 const ansIn = (s, r) => qsIn(s, r).reduce((n, q) => n + (q.a || 0), 0);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
@@ -39,7 +39,7 @@ catch (e) { console.error(e); }
 
 const A = {
   user: null, env: /-test(\/|$)/.test(location.pathname) ? "test" : "prod",
-  tab: "class", range: "2", roster: [], students: [], cls: null, open: null, loading: false, err: "",
+  tab: "class", range: "3", reports: [], rpFilter: "open", rpOpen: null, roster: [], students: [], cls: null, open: null, loading: false, err: "",
   imp: null, impMsg: ""
 };
 const set = p => { Object.assign(A, p); render(); };
@@ -50,10 +50,13 @@ const envName = e => e === "prod" ? "正式站" : "試用站";
 async function loadData(){
   set({loading: true, err: ""});
   try {
-    const [r, s] = await Promise.all([
+    const [r, s, rp] = await Promise.all([
       db.collection(`envs/${A.env}/roster`).get(),
-      db.collection(`envs/${A.env}/students`).get()
+      db.collection(`envs/${A.env}/students`).get(),
+      db.collection(`envs/${A.env}/reports`).get().catch(e => { console.warn("留言板讀取失敗（安全規則可能還沒更新）", e); return null; })
     ]);
+    A.reports = rp ? rp.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => tms(b.t) - tms(a.t)) : [];
+    A.rpErr = rp ? "" : "讀不到留言板：請先到 Firebase 主控台發布新的安全規則（firestore.rules）。";
     const roster = r.docs.map(d => ({sid: d.id, ...d.data()}));
     const students = s.docs.map(d => d.data());
     const classes = [...new Set(roster.map(x => x.cls))].sort();
@@ -70,11 +73,13 @@ function header(){
       <button class="${A.env === "test" ? "on" : ""}" data-a="env" data-k="test">試用站資料</button>
     </div>
     <div class="seg" role="group" aria-label="段考範圍">
+      <button class="${A.range === "3" ? "on" : ""}" data-a="range" data-k="3">第三次段考</button>
       <button class="${A.range === "2" ? "on" : ""}" data-a="range" data-k="2">第二次段考</button>
       <button class="${A.range === "1" ? "on" : ""}" data-a="range" data-k="1">第一次段考</button>
     </div>
     <div class="seg" role="tablist">
       <button class="${A.tab === "class" ? "on" : ""}" data-a="tab" data-k="class">班級進度</button>
+      <button class="${A.tab === "reports" ? "on" : ""}" data-a="tab" data-k="reports">留言板${rpOpenN() ? ` <span class="pill bad">${rpOpenN()}</span>` : ""}</button>
       <button class="${A.tab === "import" ? "on" : ""}" data-a="tab" data-k="import">匯入名單</button>
     </div>
     <button class="btn ghost" data-a="export">匯出 CSV</button>
@@ -95,17 +100,18 @@ function vLogin(msg){
 /* 匯出全部學生（名單 + 練習紀錄）成 CSV，Excel 可直接開啟 */
 function exportCSV(){
   const bySid = Object.fromEntries((A.students || []).map(x => [x.sid, x]));
-  const head = ["學號","班級","座號","姓名","有登入使用","第一次段考作答次數","第一次段考做過的不同題數","第一次段考答錯次數","第二次段考作答次數","第二次段考做過的不同題數","第二次段考答錯次數","第一次段考準備度(%)","第一次已攻克觀念數","第一次待攻克觀念數","魔王關擊敗題數","第二次段考準備度(%)","第二次已攻克觀念數","第二次待攻克觀念數","檢查錯誤練習題數","最後使用時間","目前連續天數","最長連續天數","累計練習天數(每天5題以上)","今天作答題數"];
+  const head = ["學號","班級","座號","姓名","有登入使用","第一次段考作答次數","第一次段考做過的不同題數","第一次段考答錯次數","第二次段考作答次數","第二次段考做過的不同題數","第二次段考答錯次數","第一次段考準備度(%)","第一次已攻克觀念數","第一次待攻克觀念數","魔王關擊敗題數","第二次段考準備度(%)","第二次已攻克觀念數","第二次待攻克觀念數","檢查錯誤練習題數","最後使用時間","目前連續天數","最長連續天數","累計練習天數(每天5題以上)","今天作答題數","第三次段考作答次數","第三次段考已過節數","第三次段考已通過站數"];
   const rows = [...(A.roster || [])].sort((x, y) => (x.cls + x.seat).localeCompare(y.cls + y.seat)).map(m => {
     const s = bySid[m.sid];
-    if (!s) return [m.sid, m.cls, m.seat, m.name, "否", 0, 0, 0, 0, 0, 0, "", "", "", 0, "", "", "", 0, "", 0, 0, 0, 0];
+    if (!s) return [m.sid, m.cls, m.seat, m.name, "否", 0, 0, 0, 0, 0, 0, "", "", "", 0, "", "", "", 0, "", 0, 0, 0, 0, 0, 0, 0];
     const k = STREAK.info(s.st);
     const q1 = qsIn(s, "1"), q2 = qsIn(s, "2");
     const t = s.lastActive && s.lastActive.toDate ? s.lastActive.toDate() : null;
     return [m.sid, m.cls, m.seat, m.name, "是", ansIn(s, "1"), q1.length, q1.reduce((n, q) => n + (q.w || 0), 0), ansIn(s, "2"), q2.length, q2.reduce((n, q) => n + (q.w || 0), 0),
       s.readiness || 0, s.mastered || 0, (s.todo || []).filter(t => rangeOf(t) === "1").length, Object.keys(s.boss || {}).length,
       s.readiness2 || 0, s.mastered2 || 0, (s.todo2 || []).length, Object.keys(s.x || {}).length,
-      t ? `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()} ${t.toTimeString().slice(0, 5)}` : "", k.n, k.best, k.days, k.today];
+      t ? `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()} ${t.toTimeString().slice(0, 5)}` : "", k.n, k.best, k.days, k.today,
+      ansIn(s, "3"), CORE3.reduce((n, x) => n + rtSecN(s, x), 0), CORE3.filter(x => rtDoneT(s, x)).length];
   });
   const csv = "\uFEFF" + [head, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
@@ -128,6 +134,7 @@ function stkCell(s){
   return `${k.n ? `🔥 ${k.n}` : `<span class="muted">0</span>`}${k.done ? ` <span style="color:var(--good)">✓</span>` : k.n ? ` <span class="small muted">今天未練</span>` : ""}${k.fz ? ` <span class="small" title="凍結卡">❄${k.fz}</span>` : ""}`;
 }
 function vClass(){
+  if (A.range === "3" && !A.loading && !A.err && A.roster.length) return vRoute3();
   if (A.loading) return `<div class="center"><p class="muted">讀取${envName(A.env)}資料中…</p></div>`;
   if (A.err) return `<div class="card"><p class="err">${esc(A.err)}</p><p class="muted small">如果是 permission-denied，請確認 Firestore 安全規則已經發布，而且你登入的是老師帳號。</p></div>`;
   if (!A.roster.length) return `<div class="card"><h2>${envName(A.env)}還沒有學生名單</h2><p class="muted">請先到「匯入名單」上傳學號與班級對照表。</p><div><button class="btn" data-a="tab" data-k="import">前往匯入名單</button></div></div>`;
@@ -245,7 +252,7 @@ function vImport(){
 function render(){
   if (!auth) { root.innerHTML = vLogin("Firebase 無法啟動，請檢查網路後重新整理。"); return; }
   if (!A.user) { root.innerHTML = vLogin(A.err); return; }
-  root.innerHTML = header() + (A.tab === "class" ? vClass() : vImport());
+  root.innerHTML = header() + (A.tab === "class" ? vClass() : A.tab === "reports" ? vReports() : vImport());
   if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([root]).catch(() => {});
 }
 
@@ -295,6 +302,10 @@ root.addEventListener("click", async e => {
   if (a === "allweak") set({allWeak: !A.allWeak});
   if (a === "doimport") doImport();
   if (a === "export") exportCSV();
+  if (a === "rpf") set({rpFilter: k});
+  if (a === "rpq") set({rpOpen: A.rpOpen === k ? null : k});
+  if (a === "rpst") rpUpdate(k, {status: b.dataset.s});
+  if (a === "rpsave") { const el = document.getElementById("rpr-" + k); rpUpdate(k, {reply: (el && el.value || "").trim().slice(0, 1000), rt: firebase.firestore.FieldValue.serverTimestamp()}); }
 });
 root.addEventListener("change", async e => {
   const t = e.target;
@@ -311,3 +322,92 @@ if (auth) auth.onAuthStateChanged(async u => {
   set({user: u, err: ""}); loadData();
 });
 render();
+
+/* ---------- 第三次段考：學習路線進度 ---------- */
+const UNITS3 = window.UNITS3 || [];
+const rtS = (s, t) => ((s.rt || {})[t] || {}).s || [null, null, null];
+const rtSecN = (s, t) => rtS(s, t).filter(Boolean).length;
+const rtDoneT = (s, t) => rtSecN(s, t) === 3;
+const md = k => k ? `${+k.slice(5, 7)}/${+k.slice(8, 10)}` : "";
+function vRoute3(){
+  const classes = [...new Set(A.roster.map(x => x.cls))].sort();
+  const bySid = Object.fromEntries(A.students.map(s => [s.sid, s]));
+  const members = A.roster.filter(r => r.cls === A.cls).sort((a, b) => String(a.seat).localeCompare(String(b.seat), undefined, {numeric: true}));
+  const active = members.map(m => bySid[m.sid]).filter(s => s && Object.keys(s.rt || {}).length);
+  const passed = s => CORE3.filter(t => rtDoneT(s, t)).length, secs = s => CORE3.reduce((n, t) => n + rtSecN(s, t), 0);
+  const avg = active.length ? (active.reduce((n, s) => n + passed(s), 0) / active.length).toFixed(1) : "0";
+  const rows = members.map(m => { const s = bySid[m.sid], open = A.open === m.sid;
+    if (!s) return `<tr><td class="num">${esc(m.seat)}</td><td>${esc(m.name)}</td><td class="num muted">${esc(m.sid)}</td><td colspan="5" class="none">尚未使用</td></tr>`;
+    const p = passed(s), q = secs(s);
+    const main = `<tr class="stu" data-a="open" data-k="${esc(m.sid)}"><td class="num">${esc(m.seat)}</td><td>${esc(m.name)}</td><td class="num muted">${esc(m.sid)}</td>
+      <td style="min-width:160px"><div style="display:flex;gap:8px;align-items:center"><div class="bar" style="flex:1"><i style="width:${q / (CORE3.length * 3) * 100}%"></i></div><span class="num">${q}/${CORE3.length * 3} 節</span></div></td>
+      <td class="num">${p} / ${CORE3.length}</td><td class="num">${ansIn(s, "3")}</td><td class="num">${stkCell(s)}</td><td>${fmtTime(s.lastActive)}</td></tr>`;
+    const detail = open ? `<tr class="detail"><td colspan="8">${UNITS3.map(u => `<div class="lvline"><span class="pill" style="background:${u.color};color:#fff">${u.code}</span>${CORE3.filter(t => t[0] === u.prefix).map(t => { const n = rtSecN(s, t), d = rtS(s, t).filter(Boolean).sort().pop();
+      return `<span class="small" style="margin-right:10px;${n === 3 ? "" : n ? "" : "color:var(--muted)"}">${t} ${n === 3 ? `✓${md(d)}` : `${n}/3`}</span>`; }).join("")}</div>`).join("")}</td></tr>` : "";
+    return main + detail; }).join("");
+  const stRows = CORE3.map(t => { const n = active.filter(s => rtDoneT(s, t)).length, tried = active.filter(s => rtS(s, t).some(Boolean) || ((s.rt || {})[t] || {}).n).length;
+    return `<div class="crow"><span>${t}　${esc(CONCEPTS[t])}</span><div class="bar"><i style="width:${active.length ? n / active.length * 100 : 0}%"></i></div><span class="num">${n}/${active.length}</span></div>`; }).join("");
+  const qAgg = {};
+  for (const s of active) for (const [id, st] of Object.entries(s.qs || {})) { if (idRange(id) !== "3") continue; const g = qAgg[id] || (qAgg[id] = {a: 0, w: 0, r: [0, 0, 0, 0]}); g.a += st.a || 0; g.w += st.w || 0; (st.r || []).forEach((n, i) => g.r[i] += n || 0); }
+  const hardQs = Object.entries(qAgg).filter(([id, g]) => g.a >= 3 && BY_ID[id]).map(([id, g]) => ({id, ...g, rate: Math.round(g.w / g.a * 100)})).sort((a, b) => b.rate - a.rate).slice(0, 8);
+  return `
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+    <label for="cls" class="muted">班級</label>
+    <select id="cls" data-a="cls" style="padding:6px 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--surface)">${classes.map(c => `<option value="${esc(c)}" ${c === A.cls ? "selected" : ""}>${esc(c)} 班</option>`).join("")}</select>
+    <button class="btn ghost" data-a="reload">重新整理資料</button><span class="small muted">目前顯示：${envName(A.env)}・第三次段考學習路線</span>
+  </div>
+  <div class="tiles">
+    <div class="tile"><b>${members.length}</b><span>班級人數</span></div>
+    <div class="tile"><b>${active.length}</b><span>已開始走路線</span></div>
+    <div class="tile"><b>${avg}</b><span>平均已通過站數（共 ${CORE3.length} 站）</span></div>
+    <div class="tile"><b>${members.map(m => bySid[m.sid]).filter(Boolean).filter(s => STREAK.info(s.st).done).length}</b><span>今天已完成 5 題</span></div>
+    <div class="tile"><b>${active.reduce((n, x) => n + ansIn(x, "3"), 0)}</b><span>全班第三次段考累計作答題數</span></div>
+  </div>
+  <div class="card"><h2>學生進度</h2><p class="small muted" style="margin:0">每站 3 節，每節 5 題答對 4 題過節。點一下學生可以看每一站的進度與到站日期。</p>
+    <div class="scroll"><table><thead><tr><th>座號</th><th>姓名</th><th>學號</th><th style="min-width:160px">已過節數</th><th>已通過站</th><th>作答題數</th><th>連續天數</th><th>最後使用</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+  <div class="grid2">
+    <div class="card"><h2>各站通過人數</h2><p class="small muted" style="margin:0">分母是已經開始走路線的學生。</p>${stRows}</div>
+    <div class="card"><h2>最常答錯的題目</h2><p class="small muted" style="margin:0">至少 3 人次作答，依答錯率排序。</p>
+      ${hardQs.length ? hardQs.map(h => { const q = BY_ID[h.id], top = h.r.indexOf(Math.max(...h.r));
+        return `<div class="qrow"><div class="meta"><b>${h.id}</b><span class="rate">答錯率 ${h.rate}%</span><span>${h.a} 人次</span></div><div>${q.gen && window.VARY ? q.gen(VARY.mk(1)).stem + '<span class="small muted">（數字變形題，這是其中一例）</span>' : q.stem}</div>${Math.max(...h.r) > 0 ? `<div class="small muted">最常選的錯因：${top === 3 ? "不知道錯在哪" : q.reasons[top]}</div>` : ""}</div>`; }).join("") : `<p class="muted">還沒有足夠的作答資料。</p>`}</div>
+  </div>`;
+}
+
+/* ---------- 留言板（學生的問題回報） ---------- */
+const tms = t => t && t.toMillis ? t.toMillis() : (t && t.seconds ? t.seconds * 1000 : +t || 0);
+const rpOpenN = () => (A.reports || []).filter(r => r.status === "open").length;
+const RP_ST = {open: "未處理", fixed: "已修正", notabug: "不是問題"};
+function rpQ(id, ctx){
+  const q = BY_ID[id]; if (!q) return `<p class="small muted">找不到題號 ${esc(id)}（可能是舊題號）。</p>`;
+  const sd = +((String(ctx || "").match(/seed (\d+)/) || [])[1] || 1), ord = (String(ctx || "").match(/順序 ([A-E]+)/) || [])[1];
+  const v = q.gen && window.VARY ? {...q, ...q.gen(VARY.mk(sd))} : q;
+  const ans = v.type === "num" ? v.ans : (v.ans || []).map(i => "ABCDE"[i] + "　" + (v.opts || [])[i]).join("<br>");
+  return `<div class="rpq"><div>${v.stem}</div>${v.opts && v.type !== "tf" ? `<ol type="A">${v.opts.map(o => `<li>${o}</li>`).join("")}</ol>` : ""}
+    <p class="small"><b>答案：</b>${ans}${q.gen ? `<span class="muted">（數字變形題，${sd > 1 ? "這是學生當時看到的數字" : "這是其中一例"}）</span>` : ""}</p>${ord ? `<p class="small muted">學生畫面上的選項順序（由上到下）是 ${ord.split("").join("、")}，學生說「第 n 個選項」時請對照這個順序。</p>` : ""}<div class="small"><b>解析：</b>${v.exp}</div></div>`;
+}
+function vReports(){
+  if (A.loading) return `<div class="center"><p class="muted">讀取中…</p></div>`;
+  const list = (A.reports || []).filter(r => A.rpFilter === "all" || r.status === A.rpFilter);
+  const ft = t => { const ms = tms(t); if (!ms) return "—"; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${d.toTimeString().slice(0, 5)}`; };
+  return `<div class="card"><h2>留言板</h2>
+    <p class="small muted" style="margin:0">學生在作答畫面按「回報」或在「我的」寫的問題。學生只看得到自己的留言和你的回覆。</p>
+    ${A.rpErr ? `<p class="err">${esc(A.rpErr)}</p>` : ""}
+    <div class="seg" role="group">${[["open", "未處理"], ["fixed", "已修正"], ["notabug", "不是問題"], ["all", "全部"]].map(([k, l]) => `<button class="${A.rpFilter === k ? "on" : ""}" data-a="rpf" data-k="${k}">${l} ${k === "all" ? (A.reports || []).length : (A.reports || []).filter(r => r.status === k).length}</button>`).join("")}</div>
+    <button class="btn ghost" data-a="reload" style="align-self:flex-start">重新整理</button>
+  </div>
+  ${list.length ? list.map(r => `<div class="card rpc ${esc(r.status)}">
+    <div class="meta"><b>${esc(r.cls)} 班 ${esc(r.seat)} 號 ${esc(r.name)}</b><span class="muted small">${esc(r.sid)}・${ft(r.t)}</span><span class="pill ${r.status === "open" ? "bad" : ""}">${RP_ST[r.status] || esc(r.status)}</span></div>
+    ${r.qid ? `<div><button class="btn ghost" data-a="rpq" data-k="${esc(r.id)}">題號 ${esc(r.qid)}　${A.rpOpen === r.id ? "收起題目" : "看題目與解析"}</button>${r.ctx ? `<span class="small muted">　${esc(r.ctx)}</span>` : ""}</div>${A.rpOpen === r.id ? rpQ(r.qid, r.ctx) : ""}` : `<span class="small muted">一般問題${r.ctx ? "・" + esc(r.ctx) : ""}</span>`}
+    <p class="rptext">${esc(r.text)}</p>
+    <textarea id="rpr-${esc(r.id)}" rows="2" maxlength="1000" placeholder="回覆給這位學生（只有他看得到）">${esc(r.reply || "")}</textarea>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="rpsave" data-k="${esc(r.id)}">儲存回覆</button>
+      ${Object.entries(RP_ST).map(([k, l]) => `<button class="btn ghost${r.status === k ? " on" : ""}" data-a="rpst" data-k="${esc(r.id)}" data-s="${k}">${l}</button>`).join("")}</div>
+  </div>`).join("") : `<div class="card"><p class="muted">這裡目前沒有留言。</p></div>`}`;
+}
+async function rpUpdate(id, patch){
+  try {
+    await db.doc(`envs/${A.env}/reports/${id}`).update(patch);
+    A.reports = A.reports.map(r => r.id === id ? {...r, ...patch, rt: patch.rt ? {toMillis: () => Date.now()} : r.rt} : r);
+    set({});
+  } catch (e) { console.error(e); alert("更新失敗：" + (e.code || e.message)); }
+}

@@ -7,13 +7,13 @@ const ICON = "icon-192.png";
    兩站在同一個網域，所以進度用不同的名稱分開保存，互不影響。 */
 const IS_TEST = /-test(\/|$)/.test(location.pathname);
 if (IS_TEST) document.documentElement.classList.add("test-site");
-/* 兩個段考範圍：1＝第一次段考（單元 01–04）、2＝第二次段考（單元 05–07）。首頁可以切換。 */
+/* 三個段考範圍：1＝第一次段考（單元 01–04）、2＝第二次段考（單元 05–07）、3＝第三次段考（單元 08–11，學習路線）。首頁可以切換。 */
 const mkUnits = list => (list || []).map(u => ({...u, bank: (window[u.key] || []).map(q => ({...q, unit: u.code}))}));
-const UNITS1 = mkUnits(window.UNITS), UNITS2 = mkUnits(window.UNITS2);
-const UNITS = [...UNITS1, ...UNITS2];
+const UNITS1 = mkUnits(window.UNITS), UNITS2 = mkUnits(window.UNITS2), UNITS3 = mkUnits(window.UNITS3);
+const UNITS = [...UNITS1, ...UNITS2, ...UNITS3];
 const BANK = UNITS.flatMap(u => u.bank);
-const unitOf = tag => ({R:"01", A:"02", E:"03", L:"04", S:"05", C:"06", T:"07"})[tag[0]];
-const rangeOf = tag => "SCT".includes(tag[0]) ? "2" : "1";
+const unitOf = tag => ({R:"01", A:"02", E:"03", L:"04", S:"05", C:"06", T:"07", P:"08", F:"09", K:"10", Q:"11"})[tag[0]];
+const rangeOf = tag => "PFKQ".includes(tag[0]) ? "3" : "SCT".includes(tag[0]) ? "2" : "1";
 const CATCH = (window.CATCH_KEYS || []).flatMap(k => (window[k] || []).map(x => ({...x, kind: "catch", unit: unitOf(x.tag)})));
 /* 大考題：依歷屆學測改編，獨立一類，不計入觀念攻克與準備度 */
 const CEEC = (window.BANK_CEEC || []).map(q => ({...q, kind: "ceec", unit: unitOf(q.tag)}));
@@ -21,16 +21,18 @@ const BY_ID = Object.fromEntries([...BANK, ...CATCH, ...CEEC].map(q => [q.id, q]
 const BOSS = (window.BOSS || []).map(q => ({...q, unit: "BOSS"}));   // 魔王關：不算在題庫題數與準備度裡
 BOSS.forEach(q => { BY_ID[q.id] = q; });
 const BOSS_UNLOCK = 90;
-const CONCEPTS = {...window.CONCEPTS, ...(window.CONCEPTS2 || {})};
+const CONCEPTS = {...window.CONCEPTS, ...(window.CONCEPTS2 || {}), ...(window.CONCEPTS3 || {})};
 const SUPP = new Set(window.SUPP_CONCEPTS);
 const CORE = Object.keys(window.CONCEPTS).filter(t => !SUPP.has(t));   // 第一次段考的觀念
 const CORE2 = Object.keys(window.CONCEPTS2 || {});                    // 第二次段考的觀念
+const CORE3 = Object.keys(window.CONCEPTS3 || {});                    // 第三次段考的觀念（學習路線的站）
 const CATS = ["基本分", "必考題", "陷阱題", "拉分題"];
 const CAT_INFO = {"基本分": "課本例題程度，先拿穩", "必考題": "段考一定會考的題型", "陷阱題": "最容易粗心看錯的地方", "拉分題": "段考壓軸等級"};
 const XTYPE = ["正負號", "分數計算", "移項／乘開", "公式或漏步驟"];
 const RANGES = {
   "1": {name: "第一次段考", span: "01–04", units: UNITS1, core: CORE},
-  "2": {name: "第二次段考", span: "05–07", units: UNITS2, core: CORE2}
+  "2": {name: "第二次段考", span: "05–07", units: UNITS2, core: CORE2},
+  "3": {name: "第三次段考", span: "08–11", units: UNITS3, core: CORE3}
 };
 if (window.FIG_CSS) { const st = document.createElement("style"); st.textContent = window.FIG_CSS; document.head.appendChild(st); }
 
@@ -49,14 +51,14 @@ const isSchoolEmail = e => (e || "").toLowerCase().endsWith("@" + DOMAIN);
 const KEY = IS_TEST ? "exam-review-test-guest" : "exam-review-guest";   // 未登入時的暫存
 const OLD_KEY = IS_TEST ? "exam-review-test-v1" : "exam-review-v1";   // 舊版（免登入版）存在手機的進度，登入時一併帶進帳號
 let P = loadGuest();
-function emptyP(){ return {c: {}, answered: 0, qs: {}, boss: {}, x: {}, ch: {}, wb: {}, st: {}, range: "2"}; }
+function emptyP(){ return {c: {}, answered: 0, qs: {}, boss: {}, x: {}, ch: {}, wb: {}, st: {}, rt: {}, range: "3", r3: 1}; }
 function loadGuest(){
   for (const k of [KEY, OLD_KEY]) {
-    try { const v = JSON.parse(localStorage.getItem(k)); if (v && v.c) return {...emptyP(), c: v.c, answered: v.answered || 0, qs: v.qs || {}, boss: v.boss || {}, x: v.x || {}, ch: v.ch || {}, wb: v.wb || {}, st: v.st || {}, range: v.range || "2"}; } catch (_) {}
+    try { const v = JSON.parse(localStorage.getItem(k)); if (v && v.c) return {...emptyP(), c: v.c, answered: v.answered || 0, qs: v.qs || {}, boss: v.boss || {}, x: v.x || {}, ch: v.ch || {}, wb: v.wb || {}, st: v.st || {}, rt: v.rt || {}, range: v.r3 ? (v.range || "3") : "3", r3: 1}; } catch (_) {}
   }
   return emptyP();
 }
-const RG = () => P.range === "1" ? "1" : "2";   // 目前首頁選的段考範圍
+const RG = () => P.range === "1" ? "1" : P.range === "2" ? "2" : "3";   // 目前首頁選的段考範圍
 function clearGuest(){ try { localStorage.removeItem(KEY); localStorage.removeItem(OLD_KEY); } catch (_) {} }
 let dirty = false;
 function save(){
@@ -71,9 +73,9 @@ function pushCloud(force){
   return db.doc(`envs/${ENV}/students/${ME.uid}`).set({
     uid: ME.uid, email: ME.email, sid: ME.sid, name: ME.name, cls: ME.cls, seat: ME.seat,
     c: P.c, qs: P.qs, answered: P.answered, boss: P.boss || {}, x: P.x || {}, ch: P.ch || {}, wb: P.wb || {}, range: RG(),
-    st: P.st || {}, streak: STREAK.info(P.st).n,
+    st: P.st || {}, streak: STREAK.info(P.st).n, rt: P.rt || {}, r3: 1, route: rtPassedN(), routeSec: CORE3.reduce((n, t) => n + rtSecs(t), 0),
     readiness: readiness("1"), mastered: mastered("1").length, todo: todo("1"),
-    readiness2: readiness("2"), mastered2: mastered("2").length, todo2: todo("2"),
+    readiness2: readiness("2"), mastered2: mastered("2").length, todo2: todo("2"), readiness3: readiness("3"),
     lastActive: firebase.firestore.FieldValue.serverTimestamp()
   }, {merge: true}).catch(e => { dirty = true; console.error(e); toast("進度暫時沒有上傳成功，下次會再試一次"); });
 }
@@ -154,6 +156,13 @@ function streakCard(){
     <p class="sline">${streakLine(i)}</p>
   </div>`;
 }
+/* 路線進度合併：每一節取較早通過的日期、較多的嘗試次數 */
+function mergeRt(a, b){
+  const out = {...(b || {})};
+  for (const [t, v] of Object.entries(a || {})) { const w = out[t] || {};
+    out[t] = {s: [0, 1, 2].map(k => [((v.s || [])[k]), ((w.s || [])[k])].filter(Boolean).sort()[0] || null), n: [0, 1, 2].map(k => Math.max((v.n || [])[k] || 0, (w.n || [])[k] || 0))}; }
+  return out;
+}
 function record(q, right){
   streakAdd();
   if (!q.boss && q.kind !== "catch") wbMark(q, right);
@@ -179,8 +188,8 @@ function record(q, right){
   const st = P.qs[q.id] || {a: 0, w: 0, r: [0, 0, 0]};
   P.qs[q.id] = {...st, a: st.a + 1, w: st.w + (right ? 0 : 1), l: right ? 1 : 0};   // l：最近一次是否答對
   const c = {...cs(q.tag)};
-  if (rangeOf(q.tag) === "2") {
-    /* 第二次段考：平常練習只累積「已答對題數」（最多算到 80%），
+  if (rangeOf(q.tag) !== "1") {
+    /* 第二、三次段考：平常練習只累積「已答對題數」（最多算到 80%），
        要通過這個觀念的「限時挑戰」才算攻克（見 finishExam）。 */
     c.s = okCount(q.tag);
     if (!right && !c.m) c.w = true;
@@ -255,7 +264,7 @@ if (auth) auth.onAuthStateChanged(async u => {
     const guest = P;
     P = cloud
       ? {c: {...guest.c, ...(cloud.c || {})}, answered: cloud.answered || 0, qs: {...guest.qs, ...(cloud.qs || {})}, boss: {...(guest.boss || {}), ...(cloud.boss || {})},
-         x: {...(guest.x || {}), ...(cloud.x || {})}, ch: {...(guest.ch || {}), ...(cloud.ch || {})}, wb: {...(guest.wb || {}), ...(cloud.wb || {})}, st: mergeSt(cloud.st, guest.st), range: cloud.range || guest.range || "2"}
+         x: {...(guest.x || {}), ...(cloud.x || {})}, ch: {...(guest.ch || {}), ...(cloud.ch || {})}, wb: {...(guest.wb || {}), ...(cloud.wb || {})}, st: mergeSt(cloud.st, guest.st), rt: mergeRt(cloud.rt, guest.rt), range: cloud.r3 ? (cloud.range || "3") : "3", r3: 1}
       : {...guest};
     clearGuest();
     await pushCloud(true);
@@ -293,9 +302,9 @@ function nextStep(t){
   return "已經穩定，保持住！";
 }
 const catStat = (tag, cat) => { const qs = BANK.filter(q => q.tag === tag && q.cat === cat); return {ok: qs.filter(q => !need(q)).length, n: qs.length}; };
-const conceptScore = t => { const c = cs(t); if (c.m) return 1; if (rangeOf(t) === "2") return 0.8 * practiceRatio(t); return c.s >= 1 ? 0.5 : 0; };
+const conceptScore = t => { if (rangeOf(t) === "3") return rtSecs(t) / 3; const c = cs(t); if (c.m) return 1; if (rangeOf(t) === "2") return 0.8 * practiceRatio(t); return c.s >= 1 ? 0.5 : 0; };
 const readiness = (r = RG()) => { const core = RANGES[r].core; return core.length ? Math.round(core.reduce((s, t) => s + conceptScore(t), 0) / core.length * 100) : 0; };
-const mastered = (r = RG()) => RANGES[r].core.filter(t => cs(t).m);
+const mastered = (r = RG()) => RANGES[r].core.filter(t => r === "3" ? rtDone(t) : cs(t).m);
 const todo = (r = RG()) => Object.keys(CONCEPTS).filter(t => rangeOf(t) === r && cs(t).w && !cs(t).m);
 const ruleText = (r = RG()) => r === "2" ? "平常練習最多累積到 80%，通過觀念的限時挑戰才算攻克。" : "同一個觀念連續答對 2 次就攻克。";
 
@@ -307,6 +316,7 @@ const need = q => !(P.qs[q.id] && P.qs[q.id].l === 1);
 const unmasteredFirst = qs => shuffle(qs).sort((a, b) => ((cs(a.tag).m ? 2 : 0) + (need(a) ? 0 : 1)) - ((cs(b.tag).m ? 2 : 0) + (need(b) ? 0 : 1)));
 function pick(mode, arg){
   if (mode === "boss") return BOSS;
+  if (mode === "sec") return secPick(arg);
   if (mode === "health") return window.HEALTH_CHECK.map(id => BY_ID[id]).filter(Boolean);
   if (mode === "quick") { // 還沒攻克的觀念優先，每個觀念最多 1 題
     const seen = new Set(), out = [];
@@ -374,6 +384,7 @@ function shuffledQ(q){
   q = instQ(q, q && q.seed);
   if (!q) return q;
   if (q.type !== "mc" && q.type !== "multi") return q;
+  if (hasOptRef(q)) return q;   // 詳解有用 (1)(2) 指選項的題目不打亂，編號換成 A、B 顯示
   const perm = q.opts.map((_, i) => i);
   for (let i = perm.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; }
   return withPerm(q, perm);
@@ -381,7 +392,7 @@ function shuffledQ(q){
 function persistSession(){
   try {
     if (S.screen === "exam" && S.ex) localStorage.setItem(SKEY, JSON.stringify({t: Date.now(), mode: "exam", ex: {...S.ex, ans: S.ex.ans.map((a, k) => k === S.i ? {sel: S.sel, typed: S.typed} : a)}, ids: S.list.map(q => q.id), perms: S.list.map(q => q.perm || null), seeds: S.list.map(q => q.seed || null), i: S.i}));
-    else if (S.screen === "quiz") localStorage.setItem(SKEY, JSON.stringify({t: Date.now(), mode: S.mode, arg: S.arg, ids: S.list.map(q => q.id), perms: S.list.map(q => q.perm || null), seeds: S.list.map(q => q.seed || null), i: S.i, sel: S.sel, typed: S.typed, done: S.done, why: S.why, log: S.log, newly: S.newly}));
+    else if (S.screen === "quiz") localStorage.setItem(SKEY, JSON.stringify({t: Date.now(), t0: S.t0 || null, mode: S.mode, arg: S.arg, ids: S.list.map(q => q.id), perms: S.list.map(q => q.perm || null), seeds: S.list.map(q => q.seed || null), i: S.i, sel: S.sel, typed: S.typed, done: S.done, why: S.why, log: S.log, newly: S.newly}));
     else localStorage.removeItem(SKEY);
   } catch (_) {}
 }
@@ -397,7 +408,7 @@ function restoreSession(){
       setTimeout(tickExam, 0);
       return;
     }
-    Object.assign(S, {screen: "quiz", mode: v.mode, arg: v.arg || null, list, i: v.i, sel: v.sel, typed: v.typed, done: v.done, why: v.why, log: v.log, newly: v.newly});
+    Object.assign(S, {screen: "quiz", t0: v.t0 || null, mode: v.mode, arg: v.arg || null, list, i: v.i, sel: v.sel, typed: v.typed, done: v.done, why: v.why, log: v.log, newly: v.newly});
   } catch (_) {}
 }
 const set = p => { Object.assign(S, p); render(); persistSession(); if (p.screen && p.screen !== "quiz" && p.screen !== "exam") pushCloud(); };
@@ -424,14 +435,14 @@ function vWelcome(){
   return `${badge()}
   <div class="hero">
     <img src="${ICON}" alt="">
-    <span class="eyebrow">高一數學・段考複習　單元 01–07</span>
+    <span class="eyebrow">高一數學・段考複習　單元 01–11</span>
     <h1>段考前，<br>把會的<span class="hl">拿穩</span>、不會的補起來</h1>
     <p class="muted">用學校 Google 帳號登入就能開始。進度存在雲端，換手機也不會不見。</p>
   </div>
   <div class="facts">
     <div class="fact"><b>${BANK.length}</b><span>道試題</span></div>
     <div class="fact"><b>${UNITS.length}</b><span>個單元</span></div>
-    <div class="fact"><b>${CORE.length + CORE2.length}</b><span>個觀念</span></div>
+    <div class="fact"><b>${CORE.length + CORE2.length + CORE3.length}</b><span>個觀念</span></div>
   </div>
   ${S.err ? `<p class="note" role="alert">${S.err}</p>` : ""}
   <div class="grow"></div>
@@ -498,21 +509,21 @@ function vQuiz(){
       <h2>${right ? "答對了" : "這題你還沒掌握"}</h2>
       ${right ? `<p class="small">${okMsg}</p>` : peers}
       ${why}${whyMsg}
-      ${showExp ? `<div class="exp"><b>解析</b><div>${q.exp}</div>${q.fast ? `<div class="fast">${q.fast}</div>` : ""}</div>` : ""}
+      ${showExp ? `<div class="exp"><b>解析</b><div>${fixOptRef(q, q.exp)}</div>${q.fast ? `<div class="fast">${q.fast}</div>` : ""}</div>` : ""}
     </div>`;
   }
   const canNext = S.done && (right || S.why !== null);
   return `
   <div class="top"><button aria-label="離開" data-a="home" style="font-size:22px;line-height:1">×</button>
     <div class="bar"><i style="width:${(S.i + (S.done ? 1 : 0)) / n * 100}%"></i></div>
-    <span class="num small muted">${S.i + 1}/${n}</span></div>
-  <div class="stack" style="gap:8px"><div style="display:flex;gap:6px;flex-wrap:wrap">${q.boss ? '<span class="chip bosschip">魔王關</span>' : `${q.kind === "ceec" ? '<span class="chip cat c3">大考題</span>' : ""}${q.cat && q.kind !== "ceec" ? `<span class="chip cat c${CATS.indexOf(q.cat)}">${q.cat}</span>` : ""}<span class="chip">單元${q.unit}</span><span class="chip">${tagLabel(q.tag)}</span>`}${q.supp ? '<span class="chip supp">補充</span>' : ""}${q.type === "multi" && !/多選/.test(q.stem) ? '<span class="chip supp">多選</span>' : ""}</div>
+    <span class="num small muted">${S.i + 1}/${n}</span>${q.boss ? "" : `<button class="rp-btn" data-a="report" data-k="${q.id}" aria-label="回報這一題的問題">回報</button>`}</div>
+  <div class="stack" style="gap:8px"><div style="display:flex;gap:6px;flex-wrap:wrap">${S.mode === "sec" ? `<span class="chip rtchip">${S.arg.split("|")[0]} 第 ${+S.arg.split("|")[1] + 1} 節</span>` : ""}${q.boss ? '<span class="chip bosschip">魔王關</span>' : `${q.kind === "ceec" ? '<span class="chip cat c3">大考題</span>' : ""}${q.cat && q.kind !== "ceec" ? `<span class="chip cat c${CATS.indexOf(q.cat)}">${q.cat}</span>` : ""}<span class="chip">單元${q.unit}</span><span class="chip">${tagLabel(q.tag)}</span>`}${q.supp ? '<span class="chip supp">補充</span>' : ""}${q.type === "multi" && !/多選/.test(q.stem) ? '<span class="chip supp">多選</span>' : ""}</div>
   <div class="stem">${q.stem}</div>${q.fig && window.figSVG ? figSVG(q.fig) : ""}</div>
   ${body}
   ${fb}
   <div class="grow"></div>
   <div class="dock">${S.done
-    ? `<button class="btn" data-a="next" ${canNext ? "" : "disabled"}>${S.i === n - 1 ? "看結果" : "下一題"}</button>`
+    ? `<button class="btn" data-a="next" ${canNext ? "" : "disabled"}>${S.i === n - 1 ? (S.mode === "sec" ? "看車票" : "看結果") : "下一題"}</button>`
     : `<button class="btn" data-a="submit" ${answered ? "" : "disabled"}>送出</button>`}</div>`;
 }
 
@@ -747,13 +758,13 @@ function bossCard(){
 }
 
 /* ---------- 首頁 ---------- */
-const rangeSwitch = () => `<div class="seg rng" role="tablist" aria-label="段考範圍">${["2", "1"].map(r => `<button role="tab" class="${RG() === r ? "on" : ""}" data-a="range" data-k="${r}" aria-selected="${RG() === r}">${RANGES[r].name}<small class="num">單元 ${RANGES[r].span}</small></button>`).join("")}</div>`;
+const rangeSwitch = () => `<div class="seg rng" role="tablist" aria-label="段考範圍">${["3", "2", "1"].map(r => `<button role="tab" class="${RG() === r ? "on" : ""}" data-a="range" data-k="${r}" aria-selected="${RG() === r}">${RANGES[r].name}<small class="num">單元 ${RANGES[r].span}</small></button>`).join("")}</div>`;
 const hello = () => ME ? `<div class="hello"><div class="av">${(ME.name || "我").slice(0, 1)}</div><div class="grow"><p>${ME.guest ? "免登入試用（進度只存在這台裝置）" : (ME.cls ? `${ME.cls} 班 ${ME.seat} 號　` : "") + ME.name}</p><p style="font-weight:700">今天想怎麼複習？</p></div></div>` : "";
 const unitRows = r => RANGES[r].units.map(u => { const tags = RANGES[r].core.filter(x => unitOf(x) === u.code), done = tags.filter(x => cs(x).m).length;
   return `<button class="unitrow" data-a="start" data-k="unit" data-u="${u.code}"><span class="un">${u.code}</span><span class="grow" style="min-width:0"><b>${u.name}</b><span class="bar"><i style="width:${tags.length ? done / tags.length * 100 : 0}%"></i></span></span><span class="num small muted">${done}/${tags.length}</span></button>`; }).join("");
 const scoreCard = () => { const t = todo(); return `<div class="score">${ring(readiness())}<div class="grow stack" style="gap:6px;min-width:0"><b>已攻克 <span class="num">${mastered().length}</span> / <span class="num">${RANGES[RG()].core.length}</span> 個觀念</b><span class="small muted">${t.length ? `還有 <span class="num">${t.length}</span> 個待攻克。` : "還沒有待攻克的觀念。"}${ruleText()}</span></div></div>`; };
 const todoCard = () => { const t = todo(); return t.length ? `<div class="card"><h2>待攻克</h2><ul class="todo">${t.map(x => `<li>${tagLabel(x)}</li>`).join("")}</ul></div>` : ""; };
-function vHome(){ return RG() === "1" ? vHome1() : vHome2(); }
+function vHome(){ return RG() === "3" ? vRoute() : RG() === "1" ? vHome1() : vHome2(); }
 /* 第二次段考：依題型練習＋練習檢查錯誤 */
 function vHome2(){
   const qs = rangeQs(), xdone = CATCH.filter(x => (P.x || {})[x.id]).length, n = levelCounts(CORE2);
@@ -810,7 +821,7 @@ function vWrong(){
       <div class="stem small-stem">${q.stem}</div>${q.fig && window.figSVG ? figSVG(q.fig) : ""}
       ${why ? `<p class="small" style="margin:0">你上次覺得錯在：<b>${why}</b></p>` : ""}
       <p class="small" style="margin:0">正確答案：<b class="num">${q.type === "num" ? fmtNum(q.ans) : q.ans.map(a => q.opts[a]).join("、")}</b>${q0.gen ? '<span class="muted">（這是你答錯時的那組數字，重做時會換新數字）</span>' : ""}</p>
-      <div class="exp"><b>解析</b><div>${q.exp}</div></div></details>`; };
+      <div class="exp"><b>解析</b><div>${fixOptRef(q, q.exp)}</div></div></details>`; };
   const groups = [...units.map(u => ({name: `${u.code} ${u.name}`, ids: ids.filter(id => unitOf(BY_ID[id].tag) === u.code && BY_ID[id].kind !== "ceec")})),
     {name: "大考題", ids: ids.filter(id => BY_ID[id].kind === "ceec")}].filter(g => g.ids.length);
   const body = groups.map(g => { const tags = [...new Set(g.ids.map(id => BY_ID[id].tag))];
@@ -819,7 +830,8 @@ function vWrong(){
   return `${badge()}
   <div class="top"><button aria-label="返回" data-a="home" style="font-size:22px;line-height:1">×</button><b class="grow">錯題本｜${RANGES[r].name}</b><span class="num small muted">${ids.length} 題</span></div>
   <p class="small muted" style="margin:0">答錯的題目會自動收進來。之後在<b>不同回合</b>再答對 2 次，就會從錯題本移出。數字變形題重做時會換一組新數字。</p>
-  ${ids.length ? `<button class="btn" data-a="start" data-k="wb">重做錯題（最早錯的 ${Math.min(10, ids.length)} 題）</button>${body}` : `<div class="card"><h2>目前沒有錯題</h2><p class="small muted" style="margin:0">去練習吧！答錯的題目會自動出現在這裡。</p></div>`}`;
+  ${ids.length ? `<button class="btn" data-a="start" data-k="wb">重做錯題（最早錯的 ${Math.min(10, ids.length)} 題）</button>${body}` : `<div class="card"><h2>目前沒有錯題</h2><p class="small muted" style="margin:0">去練習吧！答錯的題目會自動出現在這裡。</p></div>`}
+  ${r === "3" ? `<div class="rt-foot">${rtNav("wrong")}</div>` : ""}`;
 }
 /* 單元裡的觀念清單：等級、四類題各答對幾題、下一步 */
 function vUnitLv(){
@@ -865,6 +877,7 @@ function vHome1(){
 
 /* ---------- 底部面板 ---------- */
 function vSheet(){
+  if (S.sheet === "report") return vReportSheet();
   if (S.sheet === "login") return `<div class="scrim" data-a="close"><div class="sheet" role="dialog" aria-label="登入">
     <span class="grab"></span>
     <b>用學校 Google 帳號登入</b>
@@ -898,7 +911,9 @@ function vSheet(){
 function render(){
   if (!ME && !S.loading && S.screen !== "welcome") S.screen = "welcome";   // 只開放登入使用
   if (S.loading) { app.innerHTML = `<div class="grow" style="display:grid;place-items:center"><p class="muted">讀取你的進度中…</p></div>`; return; }
-  const v = {welcome: vWelcome, quiz: vQuiz, result: vResult, home: vHome, exam: vExam, examres: vExamRes, chal: vChal, unitlv: vUnitLv, wrong: vWrong}[S.screen]();
+  const v = ({welcome: vWelcome, quiz: vQuiz, result: vResult, home: vHome, exam: vExam, examres: vExamRes, chal: vChal, unitlv: vUnitLv, wrong: vWrong,
+    station: vStation, ticket: vTicket, my: vMy}[S.screen] || vHome)();
+  document.documentElement.classList.toggle("r3", RG() === "3");
   app.innerHTML = v + vSheet();
   flushToast();
   if (window.MathJax && MathJax.typesetPromise) {
@@ -917,7 +932,7 @@ app.addEventListener("click", e => {
   switch (a) {
     case "start": startSession(k, b.dataset.u); break;
     case "again": startSession(S.mode, S.arg || (S.list[0] && S.list[0].unit)); break;
-    case "range": P.range = k === "1" ? "1" : "2"; save(); set({}); break;
+    case "range": P.range = ["1", "2", "3"].includes(k) ? k : "3"; save(); scroller.scrollTo(0, 0); set({screen: "home"}); break;
     case "pick": { const n = +k;
       if (q.type === "multi") set({sel: S.sel.includes(n) ? S.sel.filter(x => x !== n) : [...S.sel, n]}); else set({sel: [n]}); break; }
     case "key": { let t = S.typed;
@@ -932,7 +947,7 @@ app.addEventListener("click", e => {
     case "submit": if (q.type === "num" && parseNum(S.typed) === null) { toast("這個寫法看不懂，例如：−3/2、2√3、3√2/2"); break; } { const r = isRight(q); S.log.push({i: S.i, right: r}); record(q, r); set({done: true}); break; }
     case "why": recordWhy(q, +k); set({why: +k}); break;
     case "next": scroller.scrollTo(0, 0);
-      if (S.i === S.list.length - 1) set({screen: "result"}); else set({i: S.i + 1, sel: [], typed: "", done: false, why: null}); break;
+      if (S.i === S.list.length - 1) { if (S.mode === "sec") finishSection(); else set({screen: "result"}); } else set({i: S.i + 1, sel: [], typed: "", done: false, why: null}); break;
     case "home":
       if (S.screen === "exam") { toast("限時挑戰進行中，要離開請先交卷"); break; }
       set({screen: "home", sheet: null}); break;
@@ -950,6 +965,7 @@ app.addEventListener("click", e => {
     case "copylink": copyLink(); break;
     case "logout": logout(); break;
     case "guest": enterGuest(); break;
+    default: routeClick(a, k);
   }
 });
 restoreSession();
