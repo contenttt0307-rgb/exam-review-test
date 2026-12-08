@@ -95,9 +95,9 @@ const VF = (n, d) => window.VARY.F(n, d);
 window.ADD_P1 = [
   // ===== P01 多項式的名詞 =====
   {id:"P01-1", tag:"P01", level:"易", cat:"基本分", type:"num",
-   stem:R_`多項式 \(f(x)=2x^3-5x^4+x-7\) 的首項係數為＿＿＿＿。`, ans:"-5",
-   reasons:["把寫在最前面的項當成首項，答成 2", "漏了負號，答成 5", "把次數 4 當成首項係數"], key:0,
-   exp:R_`首項是<b>次數最高</b>的項，不是寫在最前面的項。<br>\(f(x)\) 中次數最高的是 \(-5x^4\)，所以首項係數為 \(-5\)。`},
+   stem:R_`將多項式 \(f(x)=2x^3-5x^4+x-7\) 依降冪排列後，其首項係數為＿＿＿＿。`, ans:"-5",
+   reasons:["沒有先依降冪排列，直接拿寫在最前面的項，答成 2", "漏了負號，答成 5", "把次數 4 當成首項係數"], key:0,
+   exp:R_`依降冪排列：\(f(x)=-5x^4+2x^3+x-7\)。<br>首項是次數最高的項 \(-5x^4\)，所以首項係數為 \(-5\)。`},
   {id:"P01-2", tag:"P01", level:"易", cat:"基本分", type:"mc",
    stem:R_`下列哪一個是 \(x\) 的多項式？`,
    opts:[R_`\(x^2+\dfrac{1}{x}\)`, R_`\(\sqrt{x}+1\)`, R_`\(\dfrac{1}{2}x^3-\sqrt{2}\,x\)`, R_`\(2^x+1\)`], ans:[2],
@@ -160,7 +160,7 @@ window.ADD_P1 = [
    reasons:["沒想到兩個二次式的首項可能互相抵消", R_`沒有把 \(f(-x)\) 實際寫出來比較`, R_`忘了 \(f(x)+f(-x)\) 的二次項係數可能是 0`], key:0,
    exp:R_`(1) 反例：\(x^2+(-x^2+1)=1\)，不是二次。錯。<br>(2) 次數不同，取大的 3。對。<br>(3) 首項係數相乘不為 0，次數 \(2+2=4\)。對。<br>設 \(f(x)=ax^3+bx^2+cx+d\)（\(a\neq0\)）：<br>(4) \(f(x)-f(-x)=2ax^3+2cx\)，\(a\neq0\)，是三次。對。<br>(5) \(f(x)+f(-x)=2bx^2+2d\)，若 \(b=0\) 就不是二次。錯。<br>故選 (2)(3)(4)。`},
   {id:"P01-V1", tag:"P01", level:"易", cat:"基本分", type:"num", vary:true,
-   reasons:["把寫在最前面的項當成首項", "漏看負號", "把次數和係數搞混"], key:0,
+   reasons:["沒有先依降冪排列，直接拿寫在最前面的項", "漏看負號", "把次數和係數搞混"], key:0,
    gen: R => { const V = window.VARY;
      const deg = R.pick([3, 4, 5]), terms = [];
      for (let d = deg; d >= 0; d--) if (d === deg || d === 0 || R.rand() < 0.6) terms.push([R.nz(-9, 9), d]);
@@ -172,8 +172,8 @@ window.ADD_P1 = [
      const lead = terms.find(t => t[1] === deg)[0], cst = terms.find(t => t[1] === 0)[0];
      const ans = ask === "lead" ? lead : ask === "const" ? cst : deg;
      const q = ask === "lead" ? "首項係數" : ask === "const" ? "常數項" : "次數";
-     return {stem: R_`多項式 \(f(x)=${txt}\) 的${q}為＿＿＿＿。`, ans: String(ans),
-       exp: R_`依次數由高到低重新排列：\(f(x)=${poly((() => { const a = Array(deg + 1).fill(0); terms.forEach(t => a[deg - t[1]] = t[0]); return a; })())}\)。<br>` +
+     return {stem: ask === "lead" ? R_`將多項式 \(f(x)=${txt}\) 依降冪排列後，其首項係數為＿＿＿＿。` : R_`多項式 \(f(x)=${txt}\) 的${q}為＿＿＿＿。`, ans: String(ans),
+       exp: R_`依降冪排列：\(f(x)=${poly((() => { const a = Array(deg + 1).fill(0); terms.forEach(t => a[deg - t[1]] = t[0]); return a; })())}\)。<br>` +
          (ask === "lead" ? R_`次數最高的項是 \(${V.term(lead, deg === 1 ? "x" : `x^{${deg}}`, true)}\)，首項係數為 \(${lead}\)。` : ask === "const" ? R_`不含 \(x\) 的項是 \(${cst}\)，常數項為 \(${cst}\)。` : R_`次數最高的項是 \(${V.term(lead, `x^{${deg}}`, true)}\)，次數為 \(${deg}\)。`)};
    }},
   {id:"P01-V2", tag:"P01", level:"中", cat:"必考題", type:"num", vary:true,
