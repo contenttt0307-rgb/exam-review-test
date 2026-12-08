@@ -77,7 +77,7 @@ function vRoute(){
   return `${badge()}
   <header class="rt-hd"><div><div class="rt-k">第三次段考　單元 08 ─ 11</div><h1>學習路線</h1></div>
     <div class="rt-meta"><div><b class="num">${i.n}</b>連續日</div><div><b class="num">${rtPassedN()}<small>／${rtTags().length}</small></b>已通過</div></div></header>
-  <div class="rt-today${i.done ? " ok" : ""}">${flame(i.done)}<div class="grow" style="min-width:0"><b class="num">今天 ${i.today}／${i.exam && i.done ? i.examGoal : i.goal} 題</b><p>${streakLine(i)}</p></div></div>
+  ${stampStrip()}
   ${rangeSwitch()}
   <div class="rt-map">${lines}</div>
   <p class="small muted rt-rule">每站 3 節、每節 5 題，答對 ${RT_PASS} 題就過節。三節都過，蓋上到站日期。站與站之間不上鎖，想先練哪站都可以。</p>
@@ -149,7 +149,7 @@ function vMy(){
   rpMarkSeen();
   return `${badge()}
   ${hello()}
-  ${streakCard()}
+  ${stampCard()}
   ${rangeSwitch()}
   <div class="card"><h2 class="hrow">問題回報<button class="mini" data-a="report" data-k="">寫一則</button></h2>
     <p class="small muted" style="margin:0">只有你和老師看得到你的回報。</p>${list}</div>
@@ -225,4 +225,71 @@ function routeClick(a, k){
     case "repsend": rpSend(); return true;
   }
   return false;
+}
+
+/* ---------- 連續天數：集點卡（每天 5 題蓋一個章，集滿 7 格換 1 張凍結卡） ---------- */
+const SC_WD = k => { const [y, m, d] = k.split("-").map(Number); return "日一二三四五六"[new Date(y, m - 1, d).getDay()]; };
+/* 這一次連續的格子（由舊到新）：s 2＝完成、1＝凍結卡 */
+function scRun(raw, t = STREAK.today()){
+  const st = STREAK.norm(raw), g = STREAK.gap(st, t), canFz = g.length > 0 && g.length <= st.fz;
+  const isFz = k => (st.fu || []).includes(k) || (canFz && g.includes(k));
+  const out = []; let k = STREAK.done(st, t) ? t : STREAK.addDay(t, -1);
+  for (let i = 0; i < 400; i++, k = STREAK.addDay(k, -1)) { if (STREAK.done(st, k)) out.unshift({k, s: 2}); else if (isFz(k)) out.unshift({k, s: 1}); else break; }
+  return out;
+}
+/* 歷來集滿的卡片數：每一段連續紀錄每 7 格算一張 */
+function scFilled(raw){
+  const st = STREAK.norm(raw), ks = [...new Set([...Object.keys(st.d).filter(k => STREAK.done(st, k)), ...(st.fu || [])])].sort();
+  let n = 0, run = 0, prev = null;
+  for (const k of ks) { run = prev && STREAK.addDay(prev, 1) === k ? run + 1 : 1; if (run % 7 === 0) n++; prev = k; }
+  return n;
+}
+function scState(raw){
+  const t = STREAK.today(), run = scRun(raw, t), i = STREAK.info(raw), L = run.length;
+  const just = i.done && L > 0 && L % 7 === 0;
+  const cells = just ? run.slice(-7) : run.slice(L - L % 7);
+  return {i, cells, just, filled: scFilled(raw), today: t};
+}
+/* 首頁的小集點卡：中間是連續天數，下面 5 格是今天的 5 題 */
+function stampIcon(i){
+  const on = Math.min(i.today, i.goal), done = i.done, ink = done ? "#3b3a37" : "#857f75";
+  const sq = [0, 1, 2, 3, 4].map(k => k < on ? `<rect x="${6 + k * 8}" y="33" width="6" height="6" fill="#8c1c2b"/>` : `<rect x="${6.5 + k * 8}" y="33.5" width="5" height="5" fill="none" stroke="#857f75"/>`).join("");
+  return `<svg class="scicon" width="48" height="46" viewBox="0 0 48 46" role="img" aria-label="連續 ${i.n} 天，今天 ${on}／${i.goal} 題"><rect x="1.5" y="1.5" width="45" height="43" fill="#fbfaf7" stroke="${ink}"/><text x="24" y="25" text-anchor="middle" font-family="Noto Serif TC,Noto Serif CJK TC,serif" font-size="${i.n >= 100 ? 15 : 18}" font-weight="600" fill="${done ? "#8c1c2b" : "#857f75"}">${i.n}</text>${sq}</svg>`;
+}
+/* 「我的」與一、二次段考首頁的集點卡 */
+function stampCard(withBtn){
+  applyFreeze();
+  const {i, cells, just, filled, today} = scState(P.st), left = Math.max(0, i.goal - i.today);
+  const cardNo = just ? filled : filled + 1, rot = k => -6 - (parseInt(k.slice(8), 10) * 7) % 9;
+  let html = cells.map(c => `<div class="sc-cell"><span class="wd">${SC_WD(c.k)}</span><div class="sc-st${c.s === 1 ? " fz" : ""}" style="--r:${rot(c.k)}deg"><b class="num">${rtMD(c.k)}</b><small>${c.s === 1 ? "凍結卡" : "完成"}</small></div></div>`).join("");
+  if (!just) html += `<div class="sc-cell today"><span class="wd">${SC_WD(today)}</span><div class="t">今天<span class="dots">${[0, 1, 2, 3, 4].map(k => `<i class="${k < Math.min(i.today, i.goal) ? "on" : ""}"></i>`).join("")}</span><span class="num">${Math.min(i.today, i.goal)}／${i.goal}</span></div></div>`;
+  const n = just ? 7 : cells.length + 1;
+  for (let k = n; k < 7; k++) html += `<div class="sc-cell empty"></div>`;
+  html += just ? `<div class="sc-cell prize got"><div><b>已兌換</b>凍結卡<br>＋1 張</div></div>` : `<div class="sc-cell prize"><div><b>集滿 7 格</b>換 1 張<br>凍結卡</div></div>`;
+  const need = 7 - cells.length;
+  const msg = just ? `集滿第 ${cardNo} 張了${(P.st && P.st.fe) === today ? "，換到 1 張凍結卡" : ""}。明天開始第 ${cardNo + 1} 張。`
+    : i.done ? `今天的章蓋好了。這張卡還差 ${need - 1} 格。` : need === 1 ? `再 ${left} 題蓋今天的章，這張卡就集滿了。` : streakLine(i);
+  return `<div class="sc-card${!i.done && i.n > 0 && new Date().getHours() >= 21 ? " danger" : ""}"><span class="punch p1"></span><span class="punch p2"></span>
+    <div class="sc-band"><b>練習集點卡</b><span>第 ${cardNo} 張・${just ? "集滿了" : "每天 5 題蓋一個章"}</span></div>
+    <div class="sc-grid">${html}</div>
+    <div class="sc-foot"><div><b class="num">${i.n} 日</b>連續</div><div><b class="num">${i.best} 日</b>最長</div><div><b class="num">${i.fz}／${STREAK.FZ_MAX}</b>凍結卡</div></div>
+    <p class="sc-msg">${msg}${i.exam ? `<br><b class="examtag">段考週</b>：今天加碼到 ${i.examGoal} 題（${i.today}／${i.examGoal}）` : ""}</p>
+    ${withBtn && !i.done ? `<button class="btn" data-a="start" data-k="quick">練 ${left} 題</button>` : ""}
+  </div>
+  ${filled ? `<div class="sc-hist">已集滿的卡：${"<i></i>".repeat(Math.min(filled, 12))}${filled > 12 ? "…" : ""} <span class="num">${filled} 張</span></div>` : ""}`;
+}
+
+/* 首頁的集點卡（一列七格）：不佔太多空間，但一進來就看到自己蓋了多少章 */
+function stampStrip(){
+  applyFreeze();
+  const {i, cells, just, filled, today} = scState(P.st), on = Math.min(i.today, i.goal);
+  const total = Object.keys(STREAK.norm(P.st).d).filter(k => STREAK.done(STREAK.norm(P.st), k)).length;
+  let h = cells.map(c => `<span class="ss-c"><i class="ss-st${c.s === 1 ? " fz" : ""}" style="--r:${-6 - (parseInt(c.k.slice(8), 10) * 7) % 9}deg"><b class="num">${+c.k.slice(8)}</b></i></span>`).join("");
+  if (!just) h += `<span class="ss-c today"><span class="dots">${[0, 1, 2, 3, 4].map(k => `<i class="${k < on ? "on" : ""}"></i>`).join("")}</span><small class="num">${on}/${i.goal}</small></span>`;
+  for (let k = (just ? 7 : cells.length + 1); k < 7; k++) h += `<span class="ss-c empty"></span>`;
+  h += `<span class="ss-c prize${just ? " got" : ""}">${just ? "＋1<br>凍結卡" : "集滿<br>換卡"}</span>`;
+  return `<button class="ss${i.done ? " ok" : ""}${!i.done && i.n > 0 && new Date().getHours() >= 21 ? " danger" : ""}" data-a="my">
+    <span class="ss-top"><b>練習集點卡</b><span class="num">第 ${just ? filled : filled + 1} 張</span><span class="grow"></span><span class="ss-sum num">累計 <b>${total}</b> 個章・集滿 <b>${filled}</b> 張</span></span>
+    <span class="ss-row">${h}</span>
+    <span class="ss-line">${just ? `第 ${filled} 張集滿了！${(P.st && P.st.fe) === today ? "換到 1 張凍結卡，" : ""}明天開始第 ${filled + 1} 張。` : streakLine(i)}</span></button>`;
 }

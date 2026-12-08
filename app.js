@@ -125,20 +125,20 @@ function streakAdd(){
     S.toastQ = msg;
   } else if (i.exam && n === STREAK.EXAM_GOAL) S.toastQ = "段考週加碼完成！今天練了 15 題";
 }
-/* 首頁的提醒文字：火苗會「求救」（每天換一句） */
+/* 首頁的提醒文字：平實的語氣，晚上還沒練會提醒紀錄快中斷（每天換一句） */
 function streakLine(i){
   const h = new Date().getHours(), left = Math.max(0, i.goal - i.today), pick = arr => arr[new Date().getDate() % arr.length];
   const st = STREAK.norm(P.st), t = STREAK.today();
   if (i.done) {
-    if (i.exam && i.today < i.examGoal) return `今天的火苗已經點著了。段考週加碼：再 ${i.examGoal - i.today} 題就拿到段考週徽章。`;
-    return pick(["今天完成了，火苗很滿足。明天見！", "做得好，火苗今天吃飽了。", `連續 ${i.n} 天！明天再來，讓數字繼續長大。`]);
+    if (i.exam && i.today < i.examGoal) return `今天的 5 題完成了。段考週加碼：再 ${i.examGoal - i.today} 題就達成今天的 ${i.examGoal} 題。`;
+    return pick(["今天的 5 題完成了，明天見。", `連續 ${i.n} 天，明天繼續。`, "今天完成了。想多練的話，路線上的下一節還在等你。"]);
   }
-  if (st.froze && st.froze.k === t) return `你昨天沒來，火苗用掉 ${st.froze.n} 張凍結卡才撐過去……今天別讓它白費，做 ${left} 題就好。`;
-  if (st.lost && st.lost.k === t && st.lost.n >= 2 && !i.n) return pick([`${st.lost.n} 天的紀錄熄滅了……火苗有點難過。沒關係，今天做 5 題重新點火。`, `${st.lost.n} 天就這樣沒了。最長紀錄是 ${i.best} 天，要不要從今天開始打破它？`]);
-  if (!i.n) return i.days ? "火苗在等你重新點燃。今天 5 題，3 分鐘。" : "每天答 5 題，就能點燃你的第一把火。";
-  if (h >= 21) return pick([`🚨 ${i.n} 天的紀錄再過幾個小時就要熄滅了！只差 ${left} 題。`, `火苗快撐不住了……${left} 題，3 分鐘，救救它。`, `你真的要讓 ${i.n} 天的努力在今晚歸零嗎？還差 ${left} 題。`]);
-  if (h >= 18) return pick([`今天還沒練喔。${i.n} 天的紀錄今晚 12 點會熄滅，只要 ${left} 題。`, `火苗開始發抖了……再 ${left} 題就能撐到明天。`, `別讓 ${i.n} 天白費，${left} 題就好。`]);
-  return pick([`再 ${left} 題，就是連續第 ${i.n + 1} 天。`, `火苗醒了，正在等你今天的 ${left} 題。`, `今天的 ${left} 題做了嗎？連續 ${i.n} 天，繼續保持！`]);
+  if (st.froze && st.froze.k === t) return `昨天沒有練習，用掉 ${st.froze.n} 張凍結卡保住了紀錄。今天記得做 ${left} 題。`;
+  if (st.lost && st.lost.k === t && st.lost.n >= 2 && !i.n) return pick([`連續 ${st.lost.n} 天的紀錄中斷了。今天做 5 題，重新開始累積。`, `最長紀錄是 ${i.best} 天。今天起再累積一次。`]);
+  if (!i.n) return i.days ? "今天做 5 題，重新開始累積連續天數。" : "每天做 5 題，就會開始累積連續天數。";
+  if (h >= 21) return pick([`連續 ${i.n} 天的紀錄，今晚 12 點會中斷。還差 ${left} 題。`, `還差 ${left} 題，大約 3 分鐘。今天還沒結束。`, `${i.n} 天的紀錄，就差今天這 ${left} 題。`]);
+  if (h >= 18) return pick([`今天還沒練習。再 ${left} 題，就是連續第 ${i.n + 1} 天。`, `連續 ${i.n} 天的紀錄今晚 12 點會中斷，還差 ${left} 題。`]);
+  return pick([`再 ${left} 題，就是連續第 ${i.n + 1} 天。`, `今天的 ${left} 題，做完就可以了。`, `連續 ${i.n} 天，今天繼續。`]);
 }
 function flame(on){ return `<svg class="flame${on ? " on" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-6 1-9.5z"/></svg>`; }
 function streakCard(){
