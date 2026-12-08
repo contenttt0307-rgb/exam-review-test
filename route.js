@@ -76,7 +76,7 @@ function vRoute(){
   }).join("");
   return `${badge()}
   <header class="rt-hd"><div><div class="rt-k">第三次段考　單元 08 ─ 11</div><h1>學習路線</h1></div>
-    <div class="rt-meta"><div><b class="num">${i.n}</b>連續日</div><div><b class="num">${rtPassedN()}<small>／${rtTags().length}</small></b>已通過</div></div></header>
+    <div class="rt-meta"><div><b class="num">${rtPassedN()}<small>／${rtTags().length}</small></b>已通過</div></div></header>
   ${stampStrip()}
   ${rangeSwitch()}
   <div class="rt-map">${lines}</div>

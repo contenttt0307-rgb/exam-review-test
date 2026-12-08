@@ -120,7 +120,9 @@ function streakAdd(){
   const i = STREAK.info(st, t);
   if (n === STREAK.GOAL) {
     let msg = `今天的目標完成！連續 ${i.n} 天`;
-    if (i.n % 7 === 0 && st.fe !== i.n) { st.fe = i.n; if (st.fz < STREAK.FZ_MAX) { st.fz += 1; msg += "，獲得 1 張凍結卡"; } }
+    /* 集點卡：這一次連續的格子（完成＋凍結卡）每滿 7 格，換 1 張凍結卡 */
+    const L = scRun(st, t).length;
+    if (L > 0 && L % 7 === 0 && st.fe !== t) { st.fe = t; msg = `集點卡集滿 7 格！連續 ${i.n} 天`; if (st.fz < STREAK.FZ_MAX) { st.fz += 1; msg += "，換到 1 張凍結卡"; } }
     st.best = Math.max(st.best || 0, i.n);
     S.toastQ = msg;
   } else if (i.exam && n === STREAK.EXAM_GOAL) S.toastQ = "段考週加碼完成！今天練了 15 題";
@@ -785,7 +787,7 @@ function vHome2(){
   const canChal = CORE2.filter(t => level(t) === 2).length;
   return `${badge()}
   ${hello()}
-  ${streakCard()}
+  ${stampCard(true)}
   ${rangeSwitch()}
   <div class="card lvcard">
     <h2 class="hrow">觀念練到哪了<span class="small muted num">共 ${CORE2.length} 個</span></h2>
@@ -855,7 +857,7 @@ function vUnitLv(){
 function vHome1(){
   return `${badge()}
   ${hello()}
-  ${streakCard()}
+  ${stampCard(true)}
   ${rangeSwitch()}
   ${!P.answered ? `<div class="card"><h2>先花 60 秒做個健檢</h2>
     <p class="small muted" style="margin:0">6 題快速檢查，做完馬上知道最該補哪些觀念。</p>
