@@ -97,7 +97,7 @@ const wbIds = (r = RG()) => Object.keys(P.wb || {}).filter(id => BY_ID[id] && ra
 function mergeSt(a, b){   // 雲端與這台裝置的紀錄合併：每天取較多的題數
   const x = STREAK.norm(a), y = STREAK.norm(b), d = {...y.d};
   for (const [k, n] of Object.entries(x.d)) d[k] = Math.max(n, d[k] || 0);
-  return {...x, d, fu: [...new Set([...x.fu, ...y.fu])], best: Math.max(x.best, y.best)};
+  return {...x, d, fu: [...new Set([...x.fu, ...y.fu])], best: Math.max(x.best, y.best), ms: [...new Set([...(x.ms || []), ...(y.ms || [])])]};
 }
 /* 漏掉的日子：凍結卡夠用就自動補上（只在學生端真的扣卡） */
 function applyFreeze(){
@@ -120,11 +120,15 @@ function streakAdd(){
   const i = STREAK.info(st, t);
   if (n === STREAK.GOAL) {
     let msg = `今天的目標完成！連續 ${i.n} 天`;
-    /* 集點卡：這一次連續的格子（完成＋凍結卡）每滿 7 格，換 1 張凍結卡 */
-    const L = scRun(st, t).length;
-    if (L > 0 && L % 7 === 0 && st.fe !== t) { st.fe = t; msg = `集點卡集滿 7 格！連續 ${i.n} 天`; if (st.fz < STREAK.FZ_MAX) { st.fz += 1; msg += "，換到 1 張凍結卡"; } }
+    /* 里程碑：連續 7、14、30、50、100 天（之後每 50 天）蓋章、換 1 張凍結卡；章永久保留在 st.ms */
+    const isMs = MSD.includes(i.n) || (i.n > 100 && i.n % 50 === 0);
+    if (isMs && st.fe !== t) {
+      st.fe = t; st.ms = [...new Set([...(st.ms || []), i.n])];
+      S.msFz = st.fz < STREAK.FZ_MAX; if (S.msFz) st.fz += 1;
+      S.msCele = i.n; msg = "";
+    }
     st.best = Math.max(st.best || 0, i.n);
-    S.toastQ = msg;
+    if (msg) S.toastQ = msg;
   } else if (i.exam && n === STREAK.EXAM_GOAL) S.toastQ = "段考週加碼完成！今天練了 15 題";
 }
 /* 首頁的提醒文字：平實的語氣，晚上還沒練會提醒紀錄快中斷（每天換一句） */
@@ -787,7 +791,7 @@ function vHome2(){
   const canChal = CORE2.filter(t => level(t) === 2).length;
   return `${badge()}
   ${hello()}
-  ${stampCard(true)}
+  ${chainCard()}
   ${rangeSwitch()}
   <div class="card lvcard">
     <h2 class="hrow">觀念練到哪了<span class="small muted num">共 ${CORE2.length} 個</span></h2>
@@ -857,7 +861,7 @@ function vUnitLv(){
 function vHome1(){
   return `${badge()}
   ${hello()}
-  ${stampCard(true)}
+  ${chainCard()}
   ${rangeSwitch()}
   ${!P.answered ? `<div class="card"><h2>先花 60 秒做個健檢</h2>
     <p class="small muted" style="margin:0">6 題快速檢查，做完馬上知道最該補哪些觀念。</p>
@@ -916,7 +920,8 @@ function render(){
   const v = ({welcome: vWelcome, quiz: vQuiz, result: vResult, home: vHome, exam: vExam, examres: vExamRes, chal: vChal, unitlv: vUnitLv, wrong: vWrong,
     station: vStation, ticket: vTicket, my: vMy}[S.screen] || vHome)();
   document.documentElement.classList.toggle("r3", RG() === "3");
-  app.innerHTML = v + vSheet();
+  app.innerHTML = v + vSheet() + vMsCover();
+  chainAfterRender();
   flushToast();
   if (window.MathJax && MathJax.typesetPromise) {
     try { MathJax.typesetClear && MathJax.typesetClear([app]); } catch (_) {}

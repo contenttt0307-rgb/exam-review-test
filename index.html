@@ -589,8 +589,8 @@ textarea#rptext{width:100%;border:1px solid var(--ink);border-radius:var(--r);ba
 <script>
 window.MathJax = {
   tex: { inlineMath: [["\\(", "\\)"]],
-    /* ≦ ≧：下面用真正的等號，小字也看得到兩條線 */
-    macros: { geqq: "\\mathrel{\\rlap{\\raise{0.22em}{\\gt}}\\lower{0.36em}{=}}", leqq: "\\mathrel{\\rlap{\\raise{0.22em}{\\lt}}\\lower{0.36em}{=}}" } },
+    /* ≦ ≧ 一律顯示成單線的 ≤ ≥（12-08 老師決定） */
+    macros: { geqq: "\\geq", leqq: "\\leq" } },
   svg: { fontCache: "global" },
   options: { enableMenu: false },
   startup: { typeset: false, ready() { MathJax.startup.defaultReady(); if (typeof render === "function") render(); } }
@@ -599,33 +599,33 @@ window.MathJax = {
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=20261208"></script>
-<script src="concepts.js?v=20261208"></script>
-<script src="concepts2.js?v=20261208"></script>
-<script src="fig.js?v=20261208"></script>
-<script src="cards.js?v=20261208"></script>
-<script src="cards2.js?v=20261208"></script>
-<script src="boss.js?v=20261208"></script>
-<script src="unit01.js?v=20261208"></script>
-<script src="unit02.js?v=20261208"></script>
-<script src="unit03.js?v=20261208"></script>
-<script src="unit04.js?v=20261208"></script>
-<script src="vary.js?v=20261208"></script>
-<script src="unit05.js?v=20261208"></script>
-<script src="unit06.js?v=20261208"></script>
-<script src="unit07.js?v=20261208"></script>
-<script src="catch05.js?v=20261208"></script>
-<script src="catch06.js?v=20261208"></script>
-<script src="catch07.js?v=20261208"></script>
-<script src="exam_ceec.js?v=20261208"></script>
-<script src="concepts3.js?v=20261208"></script>
-<script src="unit08.js?v=20261208"></script>
-<script src="unit09.js?v=20261208"></script>
-<script src="unit10.js?v=20261208"></script>
-<script src="unit11.js?v=20261208"></script>
-<script src="streak.js?v=20261208"></script>
-<script src="route.js?v=20261208"></script>
-<script src="app.js?v=20261208"></script>
+<script src="firebase-config.js?v=20261208c"></script>
+<script src="concepts.js?v=20261208c"></script>
+<script src="concepts2.js?v=20261208c"></script>
+<script src="fig.js?v=20261208c"></script>
+<script src="cards.js?v=20261208c"></script>
+<script src="cards2.js?v=20261208c"></script>
+<script src="boss.js?v=20261208c"></script>
+<script src="unit01.js?v=20261208c"></script>
+<script src="unit02.js?v=20261208c"></script>
+<script src="unit03.js?v=20261208c"></script>
+<script src="unit04.js?v=20261208c"></script>
+<script src="vary.js?v=20261208c"></script>
+<script src="unit05.js?v=20261208c"></script>
+<script src="unit06.js?v=20261208c"></script>
+<script src="unit07.js?v=20261208c"></script>
+<script src="catch05.js?v=20261208c"></script>
+<script src="catch06.js?v=20261208c"></script>
+<script src="catch07.js?v=20261208c"></script>
+<script src="exam_ceec.js?v=20261208c"></script>
+<script src="concepts3.js?v=20261208c"></script>
+<script src="unit08.js?v=20261208c"></script>
+<script src="unit09.js?v=20261208c"></script>
+<script src="unit10.js?v=20261208c"></script>
+<script src="unit11.js?v=20261208c"></script>
+<script src="streak.js?v=20261208c"></script>
+<script src="route.js?v=20261208c"></script>
+<script src="app.js?v=20261208c"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" async></script>
 </body>
 </html>

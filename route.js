@@ -77,7 +77,7 @@ function vRoute(){
   return `${badge()}
   <header class="rt-hd"><div><div class="rt-k">第三次段考　單元 08 ─ 11</div><h1>學習路線</h1></div>
     <div class="rt-meta"><div><b class="num">${rtPassedN()}<small>／${rtTags().length}</small></b>已通過</div></div></header>
-  ${stampStrip()}
+  ${chainCard()}
   ${rangeSwitch()}
   <div class="rt-map">${lines}</div>
   <p class="small muted rt-rule">每站 3 節、每節 5 題，答對 ${RT_PASS} 題就過節。三節都過，蓋上到站日期。站與站之間不上鎖，想先練哪站都可以。</p>
@@ -149,7 +149,8 @@ function vMy(){
   rpMarkSeen();
   return `${badge()}
   ${hello()}
-  ${stampCard()}
+  ${chainCard(true)}
+  ${msCard()}
   ${rangeSwitch()}
   <div class="card"><h2 class="hrow">問題回報<button class="mini" data-a="report" data-k="">寫一則</button></h2>
     <p class="small muted" style="margin:0">只有你和老師看得到你的回報。</p>${list}</div>
@@ -223,6 +224,8 @@ function routeClick(a, k){
     case "my": scroller.scrollTo(0, 0); set({screen: "my", sheet: null}); return true;
     case "report": rpOpen(k); return true;
     case "repsend": rpSend(); return true;
+    case "mscl": S.msCele = null; S.msFz = false; render(); return true;
+    case "noop": return true;
   }
   return false;
 }
@@ -292,4 +295,60 @@ function stampStrip(){
     <span class="ss-top"><b>練習集點卡</b><span class="num">第 ${just ? filled : filled + 1} 張</span><span class="grow"></span><span class="ss-sum num">累計 <b>${total}</b> 個章・集滿 <b>${filled}</b> 張</span></span>
     <span class="ss-row">${h}</span>
     <span class="ss-line">${just ? `第 ${filled} 張集滿了！${(P.st && P.st.fe) === today ? "換到 1 張凍結卡，" : ""}明天開始第 ${filled + 1} 張。` : streakLine(i)}</span></button>`;
+}
+
+/* ---------- 連續天數：一條不斷的鏈＋里程碑（12-08 定案，取代格子集點卡） ----------
+   鏈條＝這一次連續的每一天（凍結卡補的那天是灰藍色，鏈子不斷）。
+   連續天數只算有練的日子；走到 7、14、30、50、100…天是里程碑：蓋章、換 1 張凍結卡，章永久保留。 */
+const MSD = [7, 14, 30, 50, 100];
+const msNext = n => MSD.find(m => m > n) || (Math.floor(n / 50) + 1) * 50;
+const msGot = () => [...new Set([...(STREAK.norm(P.st).ms || [])])].sort((a, b) => a - b);
+function chainHTML(i, anim){
+  const run = scRun(P.st), todayDone = i.done, all = run.map(c => c.s);
+  if (!todayDone) all.push(0);   // 今天還沒完成：最後一節是虛線（依今天題數填一部分）
+  const n = i.n, goal = msNext(n);
+  const posOf = m => { let c = 0; for (let k = 0; k < all.length; k++) { if (all[k] === 2) c++; if (c === m) return k + 1; } return all.length + (m - c); };
+  const span = Math.max(posOf(goal), all.length, 1), W = 100 / span;
+  let h = `<span class="ch-track"></span>`;
+  all.forEach((s, k) => {
+    if (s === 0) { const p = Math.min(i.today, i.goal) / i.goal; h += `<span class="ch-seg part" style="left:${k * W}%;width:${W + .3}%"></span>${p ? `<span class="ch-seg${anim ? " grow" : ""}" style="left:${k * W}%;width:${W * p}%;--d:${k * .04}s"></span>` : ""}`; }
+    else h += `<span class="ch-seg${s === 1 ? " f" : ""}${anim ? " grow" : ""}" style="left:${k * W}%;width:${W + .3}%;--d:${k * .04}s"></span>`;
+  });
+  const marks = MSD.filter(m => m <= goal);
+  h += `<span class="ch-dot on" style="left:0"></span>` + marks.map(m => `<span class="ch-dot${m <= n ? " on" : ""}" style="left:${posOf(m) * W}%"></span>`).join("");
+  const lab = `<span style="left:0;transform:none">第 1 天</span>` + marks.map(m => `<span style="left:${Math.min(posOf(m) * W, 92)}%">${m} 天${m <= n ? " ✓" : ""}</span>`).join("");
+  return `<div class="ch">${h}</div><div class="ch-lab">${lab}</div>`;
+}
+function chainCard(full){
+  applyFreeze();
+  const i = STREAK.info(P.st), n = i.n, goal = msNext(n), on = Math.min(i.today, i.goal), left = i.goal - on;
+  const anim = !S.chAnim; S.chAnim = true;
+  const sub = i.done ? `今天完成了，明天就到 ${n + 1} 天` : `今天 ${on}／${i.goal} 題，再 ${left} 題就是第 ${n + 1} 天`;
+  const line = i.done ? (MSD.includes(n + 1) ? `明天再練 5 題，就拿到 <b>${n + 1} 天</b>的章。` : `下一個里程碑：<b>${goal} 天</b>，還差 ${goal - n} 天。`)
+    : (!n ? streakLine(i) : `${streakLine(i)}`);
+  return `<button class="chc${i.done ? " ok" : ""}${!i.done && n > 0 && new Date().getHours() >= 21 ? " danger" : ""}" data-a="${full ? "noop" : "my"}">
+    <span class="ch-top"><span class="ch-n${i.done ? " on" : ""}"><b class="num${anim ? " cnt" : ""}" data-to="${n}">${n}</b><small>天</small></span>
+      <span class="ch-r"><span class="a">連續練習・最長紀錄 ${Math.max(i.best, n)} 天${i.fz ? `・凍結卡 ${i.fz}` : ""}</span><span class="b">${sub}</span>
+      <span class="ch-today">${[0, 1, 2, 3, 4].map(k => `<i class="${k < on ? "on" : ""}"></i>`).join("")}</span></span></span>
+    ${chainHTML(i, anim)}
+    <span class="ch-line">${line}${i.exam ? `<br><b class="examtag">段考週</b>：今天加碼到 ${i.examGoal} 題（${i.today}／${i.examGoal}）` : ""}</span></button>`;
+}
+/* 「我的」頁：鏈條＋里程碑章收藏＋累計 */
+function msCard(){
+  const i = STREAK.info(P.st), got = msGot(), list = [...new Set([...MSD, ...got])].sort((a, b) => a - b);
+  return `<div class="card"><h2 class="hrow">我的里程碑<span class="small muted">拿到的章會一直留著</span></h2>
+    <div class="ms-row">${list.map((m, k) => `<span class="ms-b${got.includes(m) ? "" : " off"}" style="--r:${-4 - (m * 7) % 9}deg"><b class="num">${m}</b><small>天</small></span>`).join("")}</div>
+    <div class="ms-st"><div><b class="num">${Math.max(i.best, i.n)}</b>最長紀錄（天）</div><div><b class="num">${i.days}</b>累計練習（天）</div><div><b class="num">${i.fz}／${STREAK.FZ_MAX}</b>凍結卡</div></div>
+    <p class="small muted" style="margin:0">每天答 5 題算一天。走到 7、14、30、50、100 天會蓋上里程碑的章，並換 1 張凍結卡；漏掉一天時自動用凍結卡補上，紀錄不會斷。</p></div>`;
+}
+/* 走到里程碑那一刻：蓋章 */
+function vMsCover(){
+  const m = S.msCele; if (!m) return "";
+  return `<div class="ms-cover" data-a="mscl"><div class="ms-stamp"><b class="num">${m}</b><small>天</small></div>
+    <p class="t">連續 ${m} 天！</p><p>蓋上里程碑的章${S.msFz ? "，也換到 1 張凍結卡" : ""}。</p><button class="btn" data-a="mscl" style="width:auto;padding:0 28px">收下</button></div>`;
+}
+/* 進場動畫：數字從 0 數上來（只在這次開啟 App 的第一次） */
+function chainAfterRender(){
+  document.querySelectorAll(".ch-n b.cnt").forEach(el => { const to = +el.dataset.to; if (!to) return; let v = 0; el.textContent = "0";
+    const st = () => { v = Math.min(to, v + Math.max(1, Math.round(to / 12))); el.textContent = v; if (v < to) setTimeout(st, 45); }; setTimeout(st, 120); el.classList.remove("cnt"); });
 }
