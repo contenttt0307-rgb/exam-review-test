@@ -27,7 +27,9 @@ function rtNext(){
 function secPick(arg){
   const [t, k] = String(arg || "").split("|"), pool = rtPool(t, +k);
   const a = shuffle(pool.filter(need)), b = shuffle(pool.filter(q => !need(q)));
-  return [...a, ...b].slice(0, RT_N);
+  /* 綜合除法填表題：這一節有的話一定出 1 題，放在最前面 */
+  const sy = shuffle(pool.filter(q => q.type === "syn")), rest = [...a, ...b].filter(q => q.type !== "syn");
+  return [...sy.slice(0, 1), ...rest].slice(0, RT_N);
 }
 function rtStart(t, k){
   S.t0 = Date.now();
@@ -226,6 +228,8 @@ function routeClick(a, k){
     case "repsend": rpSend(); return true;
     case "mscl": S.msCele = null; S.msFz = false; render(); return true;
     case "noop": return true;
+    case "sycell": set({sel: [+k]}); return true;
+    case "sykey": synKey(k); return true;
   }
   return false;
 }
@@ -351,4 +355,56 @@ function vMsCover(){
 function chainAfterRender(){
   document.querySelectorAll(".ch-n b.cnt").forEach(el => { const to = +el.dataset.to; if (!to) return; let v = 0; el.textContent = "0";
     const st = () => { v = Math.min(to, v + Math.max(1, Math.round(to / 12))); el.textContent = v; if (v < to) setTimeout(st, 45); }; setTimeout(st, 120); el.classList.remove("cnt"); });
+}
+
+/* ---------- 綜合除法填表題（type:"syn"） ----------
+   學生的答案存在 S.typed（JSON：{格子代號: 字串}），目前選到的格子是 S.sel[0]。
+   填的順序照實際算的順序：第一列缺項 → 第三列第 1 格 → 第二列第 2 格 → 第三列第 2 格 → … */
+const synL = q => q.syn.layers || 1, synK = q => q.syn.k || 1;
+const synOrder = q => { const n = q.syn.cs.length, o = (q.syn.miss || []).map(i => "z" + i);
+  for (let L = 1; L <= synL(q); L++) { for (let i = 0; i <= n - L; i++) { if (i) o.push(`p${L}_${i}`); o.push(`r${L}_${i}`); }
+    if (synL(q) > 1 && synK(q) !== 1) for (let i = 0; i < n - L; i++) o.push(`q${L}_${i}`); }
+  if (synL(q) === 1 && synK(q) !== 1) for (let i = 0; i < n - 1; i++) o.push("q" + i);
+  return o; };
+const synGet = () => { try { return JSON.parse(S.typed || "{}") || {}; } catch (_) { return {}; } };
+const synFilled = q => { const c = synGet(); return synOrder(q).every(k => (c[k] || "").length && c[k] !== "-"); };
+const synOk = (v, w) => { const a = parseNum(v || ""), b = parseNum(w); return a !== null && b !== null && Math.abs(a - b) < 1e-9; };
+function synRight(q){ const c = synGet(); return synOrder(q).every(k => synOk(c[k], q.ans[k])); }
+function synBody(q){
+  const n = q.syn.cs.length, c = synGet(), order = synOrder(q), cur = order[S.sel[0] || 0], LAY = synL(q), K = synK(q);
+  const V = window.VARY, aTex = V.fTex(q.syn.a), labs = q.syn.labels || [];
+  const cell = k => {
+    const v = c[k] || "", ok = S.done && synOk(v, q.ans[k]);
+    if (S.done) return `<span class="sy-c ${ok ? "ok" : "no"}">${ok ? fmtNum(v) : `${v ? `<s>${fmtNum(v)}</s>` : ""}<b>${fmtNum(q.ans[k])}</b>`}</span>`;
+    return `<button class="sy-c in${k === cur ? " cur" : ""}" data-a="sycell" data-k="${order.indexOf(k)}" aria-label="格子">${v ? fmtNum(v) : ""}</button>`;
+  };
+  /* 第一列：係數（缺項由學生填）；右邊是除數，直線往下延伸到每一層的乘積列 */
+  let h = `<tr><td class="lab"></td>${q.syn.cs.map((x, i) => `<td>${(q.syn.miss || []).includes(i) ? cell("z" + i) : `<span class="sy-g">${i && x >= 0 ? "+" : ""}${fmtNum(String(x))}</span>`}</td>`).join("")}<td class="dv">\\(${aTex}\\)</td><td class="lb"></td></tr>`;
+  for (let L = 1; L <= LAY; L++) {
+    const w = n - L + 1;   // 這一層有幾格
+    h += `<tr><td class="lab">${LAY === 1 ? "+)" : ""}</td>${q.syn.cs.map((x, i) => `<td>${i && i < w ? cell(`p${L}_${i}`) : ""}</td>`).join("")}<td class="dv"></td><td class="lb"></td></tr>`;
+    h += `<tr class="rr"><td class="lab"></td>${q.syn.cs.map((x, i) => i < w ? `<td class="sy-ln${i === w - 1 ? " rem" : ""}">${cell(`r${L}_${i}`)}</td>` : `<td></td>`).join("")}<td${L < LAY ? ' class="dv"' : ""}></td><td class="lb">${labs[L - 1] ? `← \\(${labs[L - 1]}\\)` : ""}</td></tr>`;
+    if (LAY > 1 && K !== 1) h += `<tr class="qq"><td class="lab">\\(\\div ${K}\\)</td>${q.syn.cs.map((x, i) => `<td>${i < w - 1 ? cell(`q${L}_${i}`) : ""}</td>`).join("")}<td${L < LAY ? ' class="dv"' : ""}></td><td class="lb">${L === LAY && labs[LAY] ? `← \\(${labs[LAY]}\\)` : ""}</td></tr>`;
+  }
+  if (LAY > 1 && K === 1 && labs[LAY]) h += `<tr><td class="lab"></td><td><span class="sy-g">${fmtNum(String(q.syn.cs[0]))}</span></td>${q.syn.cs.slice(1).map(() => "<td></td>").join("")}<td></td><td class="lb">← \\(${labs[LAY]}\\)</td></tr>`;
+  if (LAY === 1 && K !== 1) h += `<tr class="qq"><td class="lab">\\(\\div ${K}\\)</td>${q.syn.cs.map((x, i) => `<td>${i < n - 1 ? cell("q" + i) : ""}</td>`).join("")}<td></td><td class="lb">商式</td></tr>`;
+  const keys = [["1"], ["2"], ["3"], ["⌫", "刪除"], ["4"], ["5"], ["6"], ["−", "正負號"], ["7"], ["8"], ["9"], ["/", "分數線"], ["←", "上一格"], ["0"], ["→", "下一格"], ["C", "清除這格"]];
+  const tip = LAY > 1 && K !== 1 ? `每一層做完，把結果列的商式係數（不含最右邊的餘式）各除以 ${K}，填在「÷${K}」那一列，再拿它做下一層。` : LAY > 1 ? "每一層的結果列（去掉最右邊的餘式）就是下一層要除的係數。" : K !== 1 ? `最後一列把第三列的商式係數各除以 ${K}（餘式不用除）。` : "";
+  return `<div class="sy-wrap"><table class="sy${LAY > 1 ? " chain" : ""}">${h}</table></div>
+    ${S.done ? (synRight(q) ? "" : `<p class="small muted" style="margin:0">紅色格子是算錯或沒填的，粗體是正確的數。</p>`)
+      : `<p class="small muted" style="margin:0">點格子選位置，用下面的鍵盤填數字；按 → 到下一格。${(q.syn.miss || []).length ? "第一列有缺項的位置要自己補上。" : ""}${tip}</p>
+      <div class="keys k4 sy-keys">${keys.map(([x, l]) => `<button data-a="sykey" data-k="${x}" aria-label="${l || x}" class="${/[0-9]/.test(x) ? "" : "fn"}">${x}</button>`).join("")}</div>`}`;
+}
+function synKey(k){
+  const q = S.list[S.i]; if (!q || q.type !== "syn" || S.done) return;
+  const order = synOrder(q), c = synGet(); let i = S.sel[0] || 0, key = order[i], t = c[key] || "";
+  if (k === "→") i = Math.min(order.length - 1, i + 1);
+  else if (k === "←") i = Math.max(0, i - 1);
+  else if (k === "⌫") t = t.slice(0, -1);
+  else if (k === "C") t = "";
+  else if (k === "−") t = t.startsWith("-") ? t.slice(1) : "-" + t;
+  else if (k === "/") { if (!t.includes("/") && /\d$/.test(t)) t += "/"; }
+  else if (t.replace("-", "").length < 6) t += k;
+  if (!["→", "←"].includes(k)) c[key] = t;
+  set({typed: JSON.stringify(c), sel: [i]});
 }

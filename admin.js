@@ -381,7 +381,7 @@ function rpQ(id, ctx){
   const q = BY_ID[id]; if (!q) return `<p class="small muted">找不到題號 ${esc(id)}（可能是舊題號）。</p>`;
   const sd = +((String(ctx || "").match(/seed (\d+)/) || [])[1] || 1), ord = (String(ctx || "").match(/順序 ([A-E]+)/) || [])[1];
   const v = q.gen && window.VARY ? {...q, ...q.gen(VARY.mk(sd))} : q;
-  const ans = v.type === "num" ? v.ans : (v.ans || []).map(i => "ABCDE"[i] + "　" + (v.opts || [])[i]).join("<br>");
+  const ans = v.type === "syn" ? "見解析的直式" : v.type === "num" ? v.ans : (v.ans || []).map(i => "ABCDE"[i] + "　" + (v.opts || [])[i]).join("<br>");
   return `<div class="rpq"><div>${v.stem}</div>${v.opts && v.type !== "tf" ? `<ol type="A">${v.opts.map(o => `<li>${o}</li>`).join("")}</ol>` : ""}
     <p class="small"><b>答案：</b>${ans}${q.gen ? `<span class="muted">（數字變形題，${sd > 1 ? "這是學生當時看到的數字" : "這是其中一例"}）</span>` : ""}</p>${ord ? `<p class="small muted">學生畫面上的選項順序（由上到下）是 ${ord.split("").join("、")}，學生說「第 n 個選項」時請對照這個順序。</p>` : ""}<div class="small"><b>解析：</b>${v.exp}</div></div>`;
 }

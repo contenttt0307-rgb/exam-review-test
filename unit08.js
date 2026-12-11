@@ -1,4 +1,4 @@
-/* 第三次段考 單元08 多項式的除法原理（P01–P10）。直式工具 SYNDIV、POLYTEX 也在這裡，單元10 會用到。 */
+/* 第三次段考 單元08 多項式的除法原理（P01–P10）。直式工具 SYNDIV、POLYTEX、SYNANS 也在這裡，單元10 會用到。 */
 /* 第三次段考 單元 08 多項式的除法原理：P01–P05 */
 (function () {
 const R_ = String.raw;
@@ -8,6 +8,22 @@ function poly(cs, v = "x") {
   cs.forEach((c, i) => { const d = n - i; s += V.term(c, d === 0 ? "" : d === 1 ? v : `${v}^{${d}}`, !s); });
   return s || "0";
 }
+/* 綜合除法填表題的正確答案：cs 係數、A 用來乘的數（分數物件）、layers 做幾層（連續綜合除法）、k 除式的一次項係數、miss 缺項位置
+   格子代號：z{i} 第一列缺項；p{層}_{i} 乘積列；r{層}_{i} 結果列；q{i} 商式除以 k 之後的係數 */
+window.SYNANS = function (cs, A, layers, k, miss) {
+  const V = window.VARY, ans = {}, rows = []; let cur = cs.map(c => V.F(c));
+  (miss || []).forEach(i => { ans["z" + i] = "0"; });
+  for (let L = 1; L <= layers; L++) {
+    const prod = [null], res = [cur[0]];
+    for (let i = 1; i < cur.length; i++) { prod.push(V.mul(A, res[i - 1])); res.push(V.add(cur[i], prod[i])); }
+    res.forEach((x, i) => { ans[`r${L}_${i}`] = V.fAns(x); if (i) ans[`p${L}_${i}`] = V.fAns(prod[i]); });
+    rows.push({prod, res}); cur = res.slice(0, res.length - 1);
+    if (layers > 1 && k && k !== 1) { cur = cur.map(x => V.div(x, V.F(k))); cur.forEach((x, i) => { ans[`q${L}_${i}`] = V.fAns(x); }); }
+  }
+  const quot = rows[0].res.slice(0, cs.length - 1).map(x => V.div(x, V.F(k || 1)));
+  if (k && k !== 1 && layers === 1) quot.forEach((x, i) => { ans["q" + i] = V.fAns(x); });
+  return {ans, rows, quot};
+};
 window.POLYTEX = poly;
 /* 長除法的「)」形符號：左邊那根微微往右彎，上面接橫線 */
 const BRK = `<svg viewBox="0 0 10 100" preserveAspectRatio="none" style="position:absolute;left:0;top:-1px;width:10px;height:calc(100% + 1px);overflow:visible" aria-hidden="true"><path d="M1.5 0 Q 9 50 1.5 100" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
@@ -55,8 +71,8 @@ window.LONGDIV = longDiv;
 /* 綜合除法直式（依課本）：
    單次：第一列係數｜除數；第二列「+)」乘積；畫線；第三列結果，餘式左邊一條直線。
    連續（times＞1）：每一層的結果列就是下一層的第一列，直線一層一層往左縮，右邊標出各係數。 */
-function synDiv(cs, a, times = 1, labels) {
-  const V = window.VARY, F = V.F, A = typeof a === "number" ? F(a) : a, N = cs.length, chain = times > 1;
+function synDiv(cs, a, times = 1, labels, k = 1) {
+  const V = window.VARY, F = V.F, A = typeof a === "number" ? F(a) : a, N = cs.length, chain = times > 1, K = k || 1, showLab = !chain || K !== 1;
   const TD = "padding:1px 6px;text-align:right;white-space:nowrap;", LN = "1.5px solid currentColor";
   const num = (x, signed) => { const t = V.fTex(x).replace("dfrac", "tfrac"); return `\\(${signed && x.n >= 0 ? "+" : ""}${t}\\)`; };
   const grid = [];   // 每列：{lab, cells:[{t, st}] × N, d: 除數欄內容, dst}
@@ -77,9 +93,15 @@ function synDiv(cs, a, times = 1, labels) {
     if (!chain) res.d = res.d || "";
     grid.push(res);
     cur = out.slice(0, -1);
+    if (chain && K !== 1) {   // 每一層做完：商式係數除以 K，再拿去做下一層
+      const qr = mk(); qr.lab = `\\(\\div ${K}\\)`; cur = cur.map(x => V.div(x, F(K)));
+      cur.forEach((x, i) => qr.cells[i].t = num(x, i > 0)); if (cur.length > 1) qr.cells[cur.length - 1].st += `border-right:${LN};`;
+      if (t === nb - 1 && labels && labels[nb]) qr.cells[1].t = `\\(\\leftarrow ${labels[nb]}\\)`;
+      grid.push(qr);
+    }
   }
-  if (chain) { const last = mk(); last.cells[0].t = num(cur[0], false); if (labels && labels[nb]) last.cells[1].t = `\\(\\leftarrow ${labels[nb]}\\)`; grid.push(last); }
-  const body = grid.map(g => (chain ? "" : `<td style="${TD}">${g.lab}</td>`) + g.cells.map(c => `<td style="${TD}${c.st}">${c.t}</td>`).join("") + `<td style="${TD}text-align:left;${g.dst}">${g.d}</td>`).map(r => `<tr>${r}</tr>`).join("");
+  if (chain && K === 1) { const last = mk(); last.cells[0].t = num(cur[0], false); if (labels && labels[nb]) last.cells[1].t = `\\(\\leftarrow ${labels[nb]}\\)`; grid.push(last); }
+  const body = grid.map(g => (!showLab ? "" : `<td style="${TD}">${g.lab}</td>`) + g.cells.map(c => `<td style="${TD}${c.st}">${c.t}</td>`).join("") + `<td style="${TD}text-align:left;${g.dst}">${g.d}</td>`).map(r => `<tr>${r}</tr>`).join("");
   return `<table style="border-collapse:collapse;margin:6px 0;line-height:1.6">${body}</table>`;
 }
 window.SYNDIV = synDiv;
@@ -420,6 +442,37 @@ window.ADD_P1 = [
      return {stem: R_`用綜合除法求 \(${poly(c)}\) 除以 \(${poly([1, -a])}\) 的餘式為＿＿＿＿。`, ans: String(row[3]),
        exp: (c[2] === 0 ? R_`缺 \(x\) 項補 0：` : "") + synDiv(c, a) + R_`餘式 \(${row[3]}\)。`};
    }},
+  /* ===== 綜合除法填表題（type:"syn"）：學生照課本格式把直式填完 =====
+     P04-S1～S3：除以 x−a；S4、S5：除以 ax−b（a≠1），最後一列要把商式係數除以 a；
+     P06-S1～S3（在 p2.js）：連續綜合除法。格子代號見 window.SYNANS。 */
+  ...[["P04-S1", "易", "基本分", 0], ["P04-S2", "中", "必考題", 1], ["P04-S3", "中", "陷阱題", 2], ["P04-S5", "中", "必考題", 4], ["P04-S4", "難", "拉分題", 3]].map(([id, level, cat, kind]) => ({
+    id, tag: "P04", level, cat, type: "syn", vary: true,
+    reasons: kind >= 3 ? [R_`用 \(\dfrac{b}{a}\) 做完綜合除法後，忘了把商式除以 \(a\)`, "乘加時正負號或分數算錯", R_`把餘式也除以 \(a\)`] :
+      kind === 2 ? ["缺項沒有補 0，係數往前擠", R_`除以 \(x+a\) 時用 \(a\) 去乘（正負號用反）`, "乘完沒有加，直接寫下乘積"] :
+      [R_`除以 \(x+a\) 時用 \(a\) 去乘（正負號用反）`, "乘完沒有加，直接寫下乘積", "第一個係數沒有直接拉下來"],
+    key: 0,
+    gen: R => { const V = window.VARY;
+      let cs, A, miss = [], k = 1, div;
+      if (kind === 0) { A = V.F(R.pick([1, 2, 3, -1, -2])); cs = [R.pick([1, 2, 3]), R.nz(-5, 5), R.nz(-6, 6), R.int(-9, 9)]; }
+      else if (kind === 1) { A = V.F(R.pick([-1, -2, -3, 2, 3])); const d = R.pick([3, 4]); cs = [R.pick([1, -1, 2, -2])]; for (let i = 0; i < d; i++) cs.push(R.nz(-6, 6)); cs[d] = R.int(-9, 9); }
+      else if (kind === 2) { A = V.F(R.pick([-1, -2, 1, 2, 3])); const d = R.pick([3, 4]); cs = [R.pick([1, 2, -1])]; for (let i = 0; i < d; i++) cs.push(R.nz(-5, 5));
+        const m = 1 + Math.floor(R.rand() * (d - 1)); cs[m] = 0; miss = [m]; if (d === 4 && R.rand() < 0.4) { const m2 = m === 1 ? 3 : 1; cs[m2] = 0; miss.push(m2); } }
+      else {   // 除以 kx−b：設計成商式係數是整數，f = (kx−b)Q + r
+        k = kind === 4 ? 2 : R.pick([2, 3]); const b = R.pick([-2, -1, 1, 2].filter(x => V.gcd(x, k) === 1));
+        const Q = [R.nz(-3, 3), R.int(-4, 4), R.nz(-4, 4)]; if (kind === 3 && R.rand() < 0.5) Q.push(R.int(-4, 4));
+        const r = R.int(-6, 6), f = new Array(Q.length + 1).fill(0);
+        Q.forEach((q, i) => { f[i] += k * q; f[i + 1] -= b * q; }); f[f.length - 1] += r;
+        cs = f; A = V.F(b, k);
+      }
+      const T = window.SYNANS(cs, A, 1, k, miss), n = cs.length - 1;
+      div = k === 1 ? poly([1, -A.n]) : poly([k, -A.n * k / A.d]);
+      const Qtex = poly(T.quot), rem = T.rows[0].res[n];
+      return {stem: R_`用綜合除法求 \(${poly(cs)}\) 除以 \(${div}\) 的商式與餘式。請把下面的直式填完${miss.length ? "（缺項要自己補上）" : ""}${k !== 1 ? R_`，最後一列填「除以 \(${k}\)」之後的商式係數` : ""}。`,
+        syn: {cs, a: A, miss, layers: 1, k}, ans: T.ans,
+        exp: (miss.length ? R_`缺項補 0：` : "") + (k === 1 ? "" : R_`\(${div}=${k}\left(x${A.n < 0 ? "+" : "-"}${V.fTex(V.F(Math.abs(A.n), A.d))}\right)\)，先用 \(${V.fTex(A)}\) 做綜合除法：`) + synDiv(cs, A) +
+          (k === 1 ? R_`商式 \(${Qtex}\)，餘式 \(${V.fTex(rem)}\)。` : R_`得到的是除以 \(x${A.n < 0 ? "+" : "-"}${V.fTex(V.F(Math.abs(A.n), A.d))}\) 的商式 \(${poly(T.rows[0].res.slice(0, n))}\)；再把每個係數除以 \(${k}\)，得除以 \(${div}\) 的商式 \(${Qtex}\)，餘式 \(${V.fTex(rem)}\)（餘式不用除）。`)};
+    }
+  })),
   {id:"P04-V2", tag:"P04", level:"中", cat:"必考題", type:"num", vary:true,
    reasons:[R_`用 \(\dfrac{b}{a}\) 做完綜合除法後，忘了把商式除以 \(a\)`, "乘加時正負號弄錯", R_`把餘式也除以 \(a\)`], key:0,
    gen: R => { const V = window.VARY;
@@ -607,6 +660,37 @@ window.ADD_P2 = [
      return {stem: R_`將 \(f(x)=${poly(f)}\) 表成 \(a${h === 0 ? "x" : `(${poly([1, -h])})`}^3+b${V.sq("x", h)}+c(${poly([1, -h])})+d\) 的形式，則 \(c=\)＿＿＿＿。`, ans: String(s[2]),
        exp: R_`用 \(${h}\) 連續做綜合除法（缺項補 0）：` + synDiv(f, h, 3, ["d", "c", "b", "a"]) + R_`\(f(x)=${shiftTex(s, h)}\)。`};
    }},
+  /* ===== 連續綜合除法填表題（type:"syn"，layers＝做幾層） ===== */
+  ...[["P06-S1", "易", "基本分", 0], ["P06-S2", "中", "必考題", 1], ["P06-S3", "中", "陷阱題", 2], ["P06-S4", "難", "拉分題", 3]].map(([id, level, cat, kind]) => ({
+    id, tag: "P06", level, cat, type: "syn", vary: true,
+    reasons: kind === 3 ? ["做完一層綜合除法後，忘了把商式除以 2 就做下一層", "把餘式也除以 2", "綜合除法用的數正負號弄反"] : kind === 2 ? ["缺項沒有補 0", "每一層的餘式對應錯位置", "綜合除法用的數正負號弄反"] :
+      ["綜合除法用的數正負號弄反", "下一層沒有用上一層的商式（把餘式也帶下去）", "每一層的餘式對應錯位置"],
+    key: 0,
+    gen: R => { const V = window.VARY;
+      let h, cs, miss = [];
+      if (kind === 3) {   // 表成 (2x−b) 的多項式：f = a(2x−b)³ + b(2x−b)² + c(2x−b) + d，係數取小整數
+        const b0 = R.pick([1, -1]), A = V.F(b0, 2), dv = poly([2, -b0]);
+        const co = [R.pick([1, -1]), R.int(-3, 3), R.nz(-3, 3), R.int(-5, 5)];   // a, b, c, d
+        const mulp = (p, q) => { const r = Array(p.length + q.length - 1).fill(0); p.forEach((x, i) => q.forEach((y, j) => { r[i + j] += x * y; })); return r; };
+        cs = [0, 0, 0, 0]; let pw = [1];
+        for (let e = 0; e <= 3; e++) { const c = co[3 - e]; pw.forEach((x, i) => { cs[3 - (pw.length - 1 - i)] += c * x; }); pw = mulp(pw, [2, -b0]); }
+        const T = window.SYNANS(cs, A, 3, 2, []), labs = ["d", "c", "b", "a"];
+        let res = ""; co.forEach((c, i) => { const d = 3 - i; res += V.term(c, d === 0 ? "" : d === 1 ? `(${dv})` : `(${dv})^{${d}}`, !res); });
+        const hT = V.fTex(A);
+        return {stem: R_`用連續綜合除法把 \(f(x)=${poly(cs)}\) 表成 \(a(${dv})^{3}+b(${dv})^{2}+c(${dv})+d\) 的形式。請把下面的直式填完：每一層用 \(${hT}\) 做完綜合除法後，把商式係數各除以 2 填在「\(\div 2\)」那一列，再拿它做下一層。`,
+          syn: {cs, a: A, miss: [], layers: 3, k: 2, labels: labs}, ans: T.ans,
+          exp: R_`因為 \(f(x)=\left(x${b0 > 0 ? "-" : "+"}\dfrac{1}{2}\right)Q(x)+r=(${dv})\cdot\dfrac{Q(x)}{2}+r\)，所以每一層做完綜合除法，商式要除以 2 再做下一層（餘式不用除）：` + synDiv(cs, A, 3, labs, 2) + R_`所以 \(f(x)=${res}\)。`};
+      }
+      if (kind === 0) { h = R.pick([1, 2, -1]); cs = [1, R.int(-5, 5), R.int(-6, 6), R.int(-6, 6)]; }
+      else if (kind === 1) { h = R.pick([-2, -1, 2, 3]); cs = [R.pick([1, 2, -1]), R.nz(-6, 6), R.int(-6, 6), R.int(-8, 8)]; if (R.rand() < 0.35) cs.push(R.int(-6, 6)); }
+      else { h = R.pick([1, -1, 2, -2]); cs = [1, 0, R.nz(-5, 5), R.int(-6, 6)]; miss = [1]; if (R.rand() < 0.5) { cs = [1, R.nz(-4, 4), 0, R.nz(-6, 6)]; miss = [2]; } }
+      const n = cs.length - 1, T = window.SYNANS(cs, V.F(h), n, 1, miss), sh = shift(cs, h);
+      const letters = "abcde".slice(0, n + 1).split(""), form = letters.map((L, i) => { const d = n - i; return d === 0 ? L : `${L}${d === 1 ? `(${poly([1, -h])})` : `(${poly([1, -h])})^{${d}}`}`; }).join("+");
+      return {stem: R_`用連續綜合除法把 \(f(x)=${poly(cs)}\) 表成 \(${form}\) 的形式。請把下面的直式填完${miss.length ? "（缺項要自己補上）" : ""}。`,
+        syn: {cs, a: V.F(h), miss, layers: n, k: 1, labels: letters.slice().reverse()}, ans: T.ans,
+        exp: R_`用 \(${h}\) 連續做綜合除法${miss.length ? "（缺項補 0）" : ""}：` + synDiv(cs, h, n, letters.slice().reverse()) + R_`所以 \(f(x)=${shiftTex(sh, h)}\)。`};
+    }
+  })),
 
   // ===== P07 餘式定理 =====
   {id:"P07-1", tag:"P07", level:"易", cat:"基本分", type:"num",

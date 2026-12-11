@@ -432,6 +432,7 @@ function startSession(mode, arg){
 }
 function isRight(q){
   if (q.kind === "catch") return S.sel[0] === q.bad;
+  if (q.type === "syn") return synRight(q);
   if (q.type === "num") { const a = parseNum(S.typed), b = parseNum(q.ans); return a !== null && b !== null && Math.abs(a - b) < 1e-9; }
   return [...S.sel].sort().join() === [...q.ans].sort().join();
 }
@@ -476,7 +477,8 @@ function optHTML(q, k, txt){
 }
 function answerBody(q, right){
   let body = "";
-  if (q.type === "tf") body = `<div class="tfrow">${q.opts.map((t, k) => optHTML(q, k, t)).join("")}</div>`;
+  if (q.type === "syn") body = synBody(q);
+  else if (q.type === "tf") body = `<div class="tfrow">${q.opts.map((t, k) => optHTML(q, k, t)).join("")}</div>`;
   else if (q.type === "num") {
     const cls = S.done ? (right ? " right" : " wrong") : "";
     const KEYS = [["1"],["2"],["3"],["⌫","刪除"],["4"],["5"],["6"],["√","根號"],["7"],["8"],["9"],["/","分數線"],["−","正負號"],["0"],["."],["C","全部清除"]];
@@ -496,7 +498,7 @@ function vQuiz(){
   if (q.kind === "catch") return vCatch(q, right, n);
   const body = answerBody(q, right);
 
-  const answered = q.type === "num" ? S.typed.length > 0 : S.sel.length > 0;
+  const answered = q.type === "syn" ? synFilled(q) : q.type === "num" ? S.typed.length > 0 : S.sel.length > 0;
   let fb = "";
   if (S.done) {
     const peers = typeof q.stuck === "number" ? `<div class="peers"><span class="dots"><i></i><i></i><i></i></span>全班有 <b class="num">${q.stuck}%</b> 的人也在這題卡過</div>` : `<p class="small">卡住很正常，弄懂它就是一個新攻克的觀念。</p>`;
@@ -826,7 +828,7 @@ function vWrong(){
     return `<details class="wbitem"><summary><span class="grow" style="min-width:0"><b class="small">${id}</b>${q0.kind === "ceec" ? '<span class="chip cat c3">大考題</span>' : q0.cat ? `<span class="chip cat c${CATS.indexOf(q0.cat)}">${q0.cat}</span>` : ""}${q0.gen ? '<span class="chip">數字變形</span>' : ""}</span><span class="small muted num">錯 ${e.n} 次${e.ok ? "・已答對 1 次" : ""}</span></summary>
       <div class="stem small-stem">${q.stem}</div>${q.fig && window.figSVG ? figSVG(q.fig) : ""}
       ${why ? `<p class="small" style="margin:0">你上次覺得錯在：<b>${why}</b></p>` : ""}
-      <p class="small" style="margin:0">正確答案：<b class="num">${q.type === "num" ? fmtNum(q.ans) : q.ans.map(a => q.opts[a]).join("、")}</b>${q0.gen ? '<span class="muted">（這是你答錯時的那組數字，重做時會換新數字）</span>' : ""}</p>
+      <p class="small" style="margin:0">正確答案：<b class="num">${q.type === "syn" ? "見下方解析的直式" : q.type === "num" ? fmtNum(q.ans) : q.ans.map(a => q.opts[a]).join("、")}</b>${q0.gen ? '<span class="muted">（這是你答錯時的那組數字，重做時會換新數字）</span>' : ""}</p>
       <div class="exp"><b>解析</b><div>${fixOptRef(q, q.exp)}</div></div></details>`; };
   const groups = [...units.map(u => ({name: `${u.code} ${u.name}`, ids: ids.filter(id => unitOf(BY_ID[id].tag) === u.code && BY_ID[id].kind !== "ceec")})),
     {name: "大考題", ids: ids.filter(id => BY_ID[id].kind === "ceec")}].filter(g => g.ids.length);
